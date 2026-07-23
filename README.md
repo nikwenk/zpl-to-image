@@ -3,6 +3,10 @@
 Java library that parses ZPL II (Zebra Programming Language) and renders it to PNG.
 A port of the Go library [zebrash](https://github.com/ingridhq/zebrash).
 
+> **Not actively maintained.** This is a personal project published as-is, with no
+> guarantee of support, updates, or responses to issues and pull requests. Feel free
+> to use or fork it under the terms of the [LICENSE](LICENSE).
+
 ## Build
 
 ```bash
