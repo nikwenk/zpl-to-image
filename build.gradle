@@ -4,7 +4,9 @@ plugins {
 }
 
 group = 'io.github.nikwenk'
-version = '1.0.0'
+// Overridable from the release workflow (-PreleaseVersion=1.2.3, derived from the git tag);
+// falls back to this value for local builds.
+version = findProperty('releaseVersion') ?: '1.0.0'
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21
