@@ -1,5 +1,6 @@
 plugins {
     id 'java-library'
+    id 'maven-publish'
 }
 
 group = 'io.github.nikwenk'
@@ -33,4 +34,15 @@ dependencies {
 
 test {
     useJUnitPlatform()
+}
+
+// Generates a Maven POM (with runtime dependencies) alongside the JAR, so consumers
+// resolve zxing/okapibarcode transitively. Publish with `./gradlew publishToMavenLocal`
+// (or `publish` to a configured repository).
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
 }
