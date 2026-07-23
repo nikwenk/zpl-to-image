@@ -1,6 +1,11 @@
 MIT License
 
 Copyright (c) 2026 nikwenk
+Copyright (c) 2024 Ingrid — original Go implementation "zebrash"
+                            (https://github.com/ingridhq/zebrash)
+
+This project is a Java port of zebrash, which is licensed under the MIT License.
+The original copyright notice above is retained as required by that license.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
