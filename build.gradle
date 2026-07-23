@@ -1,0 +1,36 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'io.github.nikwenk'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Barcode encoding for QR, DataMatrix, EAN-13, PDF417 and Aztec.
+    // Code 128, Code 39 and Interleaved 2 of 5 are encoded in-house because ZPL
+    // deviates from the generic standards (subset invocation codes, ^BY wide/narrow ratio).
+    implementation 'com.google.zxing:core:3.5.3'
+
+    // Maxicode (^BD): ZXing ships a reader but no writer. Okapi is a Zint port and
+    // implements ISO 16023 including the postal modes 2 and 3. Apache-2.0 licensed.
+    implementation('uk.org.okapibarcode:okapibarcode:0.5.5') {
+        // Only needed by Okapi's command line front-end, not by the encoders
+        exclude group: 'com.beust', module: 'jcommander'
+    }
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}

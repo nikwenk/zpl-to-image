@@ -1,0 +1,28 @@
+# --- Build output ---
+build/
+bin/
+.gradle/
+*.class
+
+# Stray compiler argfiles
+javac.*.args
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# --- Claude Code ---
+.claude/
+
+# --- Rendered PNGs are throwaway (they land in build/) ---
+*.png
+# ...but the checked-in golden references and public test inputs must be tracked
+!src/test/resources/**/*.png
+
+# --- Real-world customer labels: never commit (real addresses / tracking data). ---
+# Kept local-only; ZplInternTestdataTest skips these when the folder is absent.
+# This rule sits AFTER the PNG negation above so it wins for everything in the folder.
+src/test/resources/intern-testdata/

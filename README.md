@@ -1,0 +1,59 @@
+# zpl-to-image
+
+Java library that parses ZPL II (Zebra Programming Language) and renders it to PNG.
+A port of the Go library [zebrash](https://github.com/ingridhq/zebrash).
+
+## Build
+
+```bash
+./gradlew build      # build + test
+./gradlew test       # tests only
+./gradlew jar        # JAR to build/libs/
+```
+
+Requires **Java 21**. Runtime dependencies (both Apache-2.0):
+`com.google.zxing:core` and `uk.org.okapibarcode:okapibarcode`.
+
+## Usage
+
+```java
+byte[] zpl = Files.readAllBytes(Path.of("label.zpl"));
+
+byte[] png = ZplToImage.render(zpl, RenderOptions.builder()
+        .widthMm(155)
+        .heightMm(273.125)
+        .dpmm(8)
+        .build());
+```
+
+`RenderOptions.defaults()` corresponds to 101.6 × 203.2 mm at 8 dpmm (4 × 8 inch).
+Further options: `labelIndex` (with multiple `^XA…^XZ` blocks),
+`enableInvertedLabels` (`^POI`), `grayscaleOutput` (on by default; `false` yields
+pure black and white like a real printer).
+
+**Input is a `byte[]`, not a `String`.** ZPL is byte-oriented: `^CI` determines
+which code page the `^FD` payload is read in. The `String` overload only works for
+UTF-8 content (`^CI28`).
+
+## Supported commands
+
+```
+^A  ^B2 ^B3 ^B7 ^BC ^BD ^BE ^BO ^BQ ^BX ^BY ^CF ^CI ^CW ^DF ^FB ^FD ^FH ^FN ^FO
+^FR ^FS ^FT ^FV ^FW ^GB ^GC ^GD ^GF ^GS ^IL ^LH ^LR ^PO ^PW ^XA ^XF ^XG ^XZ ~DG ~DU
+```
+
+Barcodes: Code 128 (modes N/A/D/U), Code 39, Interleaved 2 of 5, EAN-13, QR,
+DataMatrix, PDF417, Aztec, Maxicode.
+
+## Limitations
+
+- **Pixel accuracy:** text rasterization is inherently not pixel-identical to other
+  renderers; the golden tests therefore compare with a tolerance.
+
+## Tests
+
+`ZplTestdataTest` renders 62 labels and compares them pixel-by-pixel against
+golden PNGs (differences are written as diffs to `build/test-diff/`).
+`BarcodeContentTest` reads rendered barcodes back and verifies their content.
+`ZplInternTestdataTest` renders internal labels to `build/test-actual-intern/`
+for visual inspection (the labels themselves are not checked in).
