@@ -1,16 +1,16 @@
 package io.github.nikwenk.zpltoimage.parser;
 
-import io.github.nikwenk.zpltoimage.parser.FieldResolver.ShapeConfig;
-import io.github.nikwenk.zpltoimage.model.GraphicCircle;
-import io.github.nikwenk.zpltoimage.model.GraphicDiagonalLine;
-import io.github.nikwenk.zpltoimage.model.GraphicField;
-import io.github.nikwenk.zpltoimage.model.LabelPosition;
-import io.github.nikwenk.zpltoimage.model.LineColor;
+import static io.github.nikwenk.zpltoimage.parser.CommandArgs.parseInt;
+import static io.github.nikwenk.zpltoimage.parser.CommandArgs.parsePositiveInt;
+import static io.github.nikwenk.zpltoimage.parser.CommandArgs.split;
 
 import java.util.Arrays;
 import java.util.List;
 
-import static io.github.nikwenk.zpltoimage.parser.CommandArgs.*;
+import io.github.nikwenk.zpltoimage.model.GraphicField;
+import io.github.nikwenk.zpltoimage.model.LabelPosition;
+import io.github.nikwenk.zpltoimage.model.LineColor;
+import io.github.nikwenk.zpltoimage.parser.FieldResolver.ShapeConfig;
 
 /**
  * Drawing primitives and bitmaps: ^GB ^GC ^GD ^GF ~DG ^XG ^IL.
