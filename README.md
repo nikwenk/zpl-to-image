@@ -1,5 +1,7 @@
 # zpl-to-image
 
+[![CI](https://github.com/nikwenk/zpl-to-image/actions/workflows/ci.yml/badge.svg)](https://github.com/nikwenk/zpl-to-image/actions/workflows/ci.yml)
+
 Java library that parses ZPL II (Zebra Programming Language) and renders it to PNG.
 A port of the Go library [zebrash](https://github.com/ingridhq/zebrash).
 
@@ -61,3 +63,10 @@ golden PNGs (differences are written as diffs to `build/test-diff/`).
 `BarcodeContentTest` reads rendered barcodes back and verifies their content.
 `ZplInternTestdataTest` renders internal labels to `build/test-actual-intern/`
 for visual inspection (the labels themselves are not checked in).
+
+## Example
+
+A UPS label (test data) rendered to PNG:
+
+<img src="src/test/resources/testdata/ups_grayscale.png" alt="Rendered UPS label" width="300">
+
