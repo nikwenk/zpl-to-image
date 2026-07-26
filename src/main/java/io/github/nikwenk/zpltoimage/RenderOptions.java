@@ -1,6 +1,9 @@
 package io.github.nikwenk.zpltoimage;
 
 /** Configuration for rendering a ZPL label to PNG.
+ * Dimensions and resolution are stored as millimetres and dots per millimetre;
+ * the {@link Builder} also accepts cm ({@code widthCm}/{@code heightCm}),
+ * inches ({@code widthInches}/{@code heightInches}) and dpi ({@code dpi}).
  * @param labelIndex  0-based index into the label list for multi-label ZPL.
  * @param enableInvertedLabels  Render labels flagged by ^POI upside-down. Off by default.
  * @param grayscaleOutput
@@ -11,7 +14,9 @@ public record RenderOptions(double labelWidthMm, double labelHeightMm, int dpmm,
 
   public static final double DEFAULT_WIDTH_MM = 101.6; // 4 inches
   public static final double DEFAULT_HEIGHT_MM = 203.2; // 8 inches
-  public static final int DEFAULT_DPMM = 8;
+  public static final int DEFAULT_DPMM = 8; // 203 dpi
+
+  private static final double MM_PER_INCH = 25.4;
 
   public RenderOptions {
     if (labelWidthMm <= 0 || labelHeightMm <= 0) {
@@ -48,8 +53,42 @@ public record RenderOptions(double labelWidthMm, double labelHeightMm, int dpmm,
       return this;
     }
 
+    public Builder widthCm(double v) {
+      widthMm = v * 10;
+      return this;
+    }
+
+    public Builder heightCm(double v) {
+      heightMm = v * 10;
+      return this;
+    }
+
+    public Builder widthInches(double v) {
+      widthMm = v * MM_PER_INCH;
+      return this;
+    }
+
+    public Builder heightInches(double v) {
+      heightMm = v * MM_PER_INCH;
+      return this;
+    }
+
     public Builder dpmm(int v) {
       dpmm = v;
+      return this;
+    }
+
+    /**
+     * Sets the resolution in dots per inch. ZPL rendering works in whole dots per
+     * millimetre, so the value is rounded to the nearest dpmm — the standard Zebra
+     * resolutions map exactly (152 dpi → 6, 203 → 8, 300 → 12, 600 → 24 dpmm).
+     */
+    public Builder dpi(int v) {
+      long rounded = Math.round(v / MM_PER_INCH);
+      if (rounded < 1) {
+        throw new IllegalArgumentException("dpi must be at least 13 (one dot per mm)");
+      }
+      dpmm = (int) rounded;
       return this;
     }
 
