@@ -11,7 +11,7 @@ public record BarcodeQr(LabelPosition position, int magnification, int height, b
     boolean manual = data.charAt(1) == 'M';
     String payload = data.substring(3);
 
-    if (manual && !payload.isEmpty()) {
+    if (manual) {
       char mode = payload.charAt(0);
       payload = payload.substring(1);
       if (mode == 'B') {

@@ -3,7 +3,6 @@ package io.github.nikwenk.zpltoimage.parser;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.github.nikwenk.zpltoimage.ZplParseException;
 
 /** Splits a ZPL string into individual command tokens. */
 public final class ZplTokenizer {
@@ -11,7 +10,7 @@ public final class ZplTokenizer {
   private ZplTokenizer() {
   }
 
-  public static List<String> tokenize(String zpl) throws ZplParseException {
+  public static List<String> tokenize(String zpl) {
     // Strip whitespace that ZPL ignores between commands
     String data = zpl.replace("\n", "").replace("\r", "").replace("\t", "");
 

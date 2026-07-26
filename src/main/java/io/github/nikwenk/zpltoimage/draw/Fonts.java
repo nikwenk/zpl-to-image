@@ -9,7 +9,7 @@ import io.github.nikwenk.zpltoimage.model.FontInfo;
 /**
  * Loads the bundled TTF fonts once at class-init time.
  *
- * ZPL font name mapping:
+ * <p>ZPL font name mapping:
  *   font "0"  → HelveticaBoldCondensedCustom (scalable, used for font 0)
  *   font "B"  → DejaVuSansMonoBold
  *   font "GS" → ZplGSCustom (symbol font)

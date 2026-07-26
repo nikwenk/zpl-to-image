@@ -12,7 +12,7 @@ import io.github.nikwenk.zpltoimage.model.LabelPosition;
 /** Mutable state accumulated between ^XA and ^XZ, and between ^FO and ^FS. */
 public final class VirtualPrinter {
   public Map<String, StoredFormat> storedFormats = new HashMap<>();
-  public Map<String, StoredGraphics> storedGraphics = new HashMap<>();
+  Map<String, StoredGraphics> storedGraphics = new HashMap<>();
   /** Fonts downloaded via ~DU, keyed by device path (e.g. "E:FONT.TTF"). */
   public Map<String, java.awt.Font> storedFonts = new HashMap<>();
   /** ^CW aliases: a single-letter font name mapped onto a stored font path. */

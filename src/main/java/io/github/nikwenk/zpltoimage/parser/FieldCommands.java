@@ -5,7 +5,6 @@ import static io.github.nikwenk.zpltoimage.parser.CommandArgs.split;
 
 import java.util.List;
 
-import io.github.nikwenk.zpltoimage.ZplParseException;
 import io.github.nikwenk.zpltoimage.model.FieldBlock;
 import io.github.nikwenk.zpltoimage.model.TextAlignment;
 import io.github.nikwenk.zpltoimage.parser.StoredFormat.RecalledFieldData;
@@ -87,7 +86,7 @@ final class FieldCommands {
    * Resolves the current VirtualPrinter field state into a concrete element.
    * Handles normal fields, stored template fields, and recalled field data.
    */
-  private static Object resolveField(VirtualPrinter p) throws ZplParseException {
+  private static Object resolveField(VirtualPrinter p) {
     if (p.nextElementFieldNumber < 0) {
       // Normal field — resolve immediately
       return FieldResolver.resolve(FieldState.from(p), p.nextElementFieldData);

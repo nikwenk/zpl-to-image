@@ -215,7 +215,7 @@ final class Barcodes {
   static boolean[] ean13(String data) {
     try {
       return toRow(new EAN13Writer().encode(
-          sanitizeEan13(data), BarcodeFormat.EAN_13, 0, 0, marginHint(0)));
+          sanitizeEan13(data), BarcodeFormat.EAN_13, 0, 0, marginHint()));
     } catch (Exception e) {
       return null;
     }
@@ -226,7 +226,7 @@ final class Barcodes {
 
   static BitMatrix qr(String data, char errorLevel) {
     try {
-      Map<EncodeHintType, Object> hints = marginHint(0);
+      Map<EncodeHintType, Object> hints = marginHint();
       hints.put(EncodeHintType.ERROR_CORRECTION, qrErrorLevel(errorLevel));
       return new QRCodeWriter().encode(data, BarcodeFormat.QR_CODE, 1, 1, hints);
     } catch (Exception e) {
@@ -249,7 +249,7 @@ final class Barcodes {
   @SuppressWarnings("deprecation")
   static BitMatrix dataMatrix(String data, int columns, int rows) {
     try {
-      Map<EncodeHintType, Object> hints = marginHint(0);
+      Map<EncodeHintType, Object> hints = marginHint();
       hints.put(EncodeHintType.DATA_MATRIX_SHAPE, SymbolShapeHint.FORCE_SQUARE);
       if (columns > 0 && rows > 0) {
         hints.put(EncodeHintType.MIN_SIZE, new com.google.zxing.Dimension(columns, rows));
@@ -334,9 +334,9 @@ final class Barcodes {
 
   // ------------------------------------------------------------------
 
-  private static Map<EncodeHintType, Object> marginHint(int margin) {
+  private static Map<EncodeHintType, Object> marginHint() {
     Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.MARGIN, margin);
+    hints.put(EncodeHintType.MARGIN, 0);
     return hints;
   }
 
