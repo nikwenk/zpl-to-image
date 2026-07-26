@@ -25,11 +25,14 @@ Requires **Java 21**. Runtime dependencies (both Apache-2.0):
 ```java
 byte[] zpl = Files.readAllBytes(Path.of("label.zpl"));
 
-byte[] png = ZplToImage.render(zpl, RenderOptions.builder()
+RenderResult result = ZplToImage.render(zpl, RenderOptions.builder()
         .widthInches(4)
         .heightInches(6)
         .dpi(203)
         .build());
+
+byte[] png = result.png();
+int labels = result.labelCount(); // total labels in the ZPL source
 ```
 
 Dimensions can be given in millimetres (`widthMm`/`heightMm`), centimetres
@@ -37,9 +40,9 @@ Dimensions can be given in millimetres (`widthMm`/`heightMm`), centimetres
 as `dpmm` or `dpi` (rounded to whole dots per mm — 152/203/300/600 dpi map
 exactly to 6/8/12/24 dpmm). `RenderOptions.defaults()` is 4 × 8 inch at 203 dpi
 (101.6 × 203.2 mm at 8 dpmm).
-Further options: `labelIndex` (with multiple `^XA…^XZ` blocks),
-`enableInvertedLabels` (`^POI`), `grayscaleOutput` (on by default; `false` yields
-pure black and white like a real printer).
+Further options: `labelIndex` (with multiple `^XA…^XZ` blocks — pick any index
+in `0..labelCount-1`), `enableInvertedLabels` (`^POI`), `grayscaleOutput` (on by
+default; `false` yields pure black and white like a real printer).
 
 **Input is a `byte[]`, not a `String`.** ZPL is byte-oriented: `^CI` determines
 which code page the `^FD` payload is read in. The `String` overload only works for

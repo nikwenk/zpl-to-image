@@ -36,7 +36,7 @@ class BarcodeContentTest {
   void aztecSymbolsCarryTheirPayload() throws Exception {
     BufferedImage label = ImageIO.read(new ByteArrayInputStream(ZplToImage.render(
         ZplTestdataTest.loadResource("testdata/aztec_ec.zpl"),
-        RenderOptions.builder().grayscaleOutput(false).build())));
+        RenderOptions.builder().grayscaleOutput(false).build()).png()));
 
     // The two larger symbols (^BO ECC 70 % and 95 %). The 23 % and 45 % symbols are too
     // small for the reader to lock onto — it fails on the reference images as well, so

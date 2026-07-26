@@ -8,10 +8,12 @@ import io.github.nikwenk.zpltoimage.model.LabelInfo;
 import io.github.nikwenk.zpltoimage.parser.ZplParser;
 
 /**
- * Main entry point. Parses ZPL and renders it to a PNG byte array.
+ * Main entry point. Parses ZPL and renders it to a PNG image.
  *
  * <pre>{@code
- * byte[] png = ZplToImage.render(zplBytes, RenderOptions.defaults());
+ * RenderResult result = ZplToImage.render(zplBytes, RenderOptions.defaults());
+ * byte[] png = result.png();
+ * int pages = result.labelCount(); // render other pages via RenderOptions.labelIndex
  * }</pre>
  *
  * <p>ZPL is a byte-oriented format: ^CI selects the code page that ^FD payloads are
@@ -24,13 +26,13 @@ public final class ZplToImage {
   }
 
   /**
-   * Renders the label selected by {@link RenderOptions#labelIndex()} to PNG bytes.
+   * Renders the label selected by {@link RenderOptions#labelIndex()}.
    *
    * @param zpl     raw ZPL II bytes, exactly as sent to the printer
    * @param options rendering options (dimensions, resolution, label index)
-   * @return PNG image bytes
+   * @return the PNG bytes plus the total number of labels in the source
    */
-  public static byte[] render(byte[] zpl, RenderOptions options) throws ZplParseException, ZplRenderException {
+  public static RenderResult render(byte[] zpl, RenderOptions options) throws ZplParseException, ZplRenderException {
 
     if (zpl == null || zpl.length == 0) {
       throw new ZplParseException("ZPL input is empty");
@@ -51,7 +53,7 @@ public final class ZplToImage {
           "Label index " + idx + " out of range (got " + labels.size() + " label(s))");
     }
 
-    return LabelDrawer.drawAsPng(labels.get(idx), options);
+    return new RenderResult(LabelDrawer.drawAsPng(labels.get(idx), options), labels.size());
   }
 
   /**
@@ -59,7 +61,7 @@ public final class ZplToImage {
    * The string is encoded back to UTF-8 bytes, which round-trips correctly for the
    * default charset. For ^CI0-13 (CP850) or ^CI27 (CP1252) payloads use the byte[] overload.
    */
-  public static byte[] render(String zpl, RenderOptions options) throws ZplParseException, ZplRenderException {
+  public static RenderResult render(String zpl, RenderOptions options) throws ZplParseException, ZplRenderException {
     if (zpl == null || zpl.isBlank()) {
       throw new ZplParseException("ZPL input is empty");
     }
@@ -69,14 +71,14 @@ public final class ZplToImage {
   /**
    * Convenience overload with default options.
    */
-  public static byte[] render(byte[] zpl) throws ZplParseException, ZplRenderException {
+  public static RenderResult render(byte[] zpl) throws ZplParseException, ZplRenderException {
     return render(zpl, RenderOptions.defaults());
   }
 
   /**
    * Convenience overload with default options.
    */
-  public static byte[] render(String zpl) throws ZplParseException, ZplRenderException {
+  public static RenderResult render(String zpl) throws ZplParseException, ZplRenderException {
     return render(zpl, RenderOptions.defaults());
   }
 }

@@ -193,7 +193,7 @@ class ZplTestdataTest {
     byte[] zpl = loadResource("testdata/" + tc.zpl());
 
     long startedAt = System.nanoTime();
-    byte[] png = ZplToImage.render(zpl, tc.options());
+    byte[] png = ZplToImage.render(zpl, tc.options()).png();
     long elapsed = System.nanoTime() - startedAt;
 
     BufferedImage actual = ImageIO.read(new ByteArrayInputStream(png));

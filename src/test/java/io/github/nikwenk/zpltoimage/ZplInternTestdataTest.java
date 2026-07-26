@@ -87,7 +87,7 @@ class ZplInternTestdataTest {
         "intern-testdata not available (real-world labels are not committed) — skipping");
 
     byte[] zpl = ZplTestdataTest.loadResource("intern-testdata/" + name + ".zpl");
-    byte[] png = ZplToImage.render(zpl, opts);
+    byte[] png = ZplToImage.render(zpl, opts).png();
 
     assertNotNull(png);
     assertTrue(png.length > 0, "PNG output must not be empty");
