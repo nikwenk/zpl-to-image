@@ -1,13 +1,12 @@
 package io.github.nikwenk.zpltoimage.draw;
 
-import io.github.nikwenk.zpltoimage.model.BarcodeMaxicode;
+import java.awt.*;
+import java.awt.geom.AffineTransform;
 
+import io.github.nikwenk.zpltoimage.model.BarcodeMaxicode;
 import uk.org.okapibarcode.backend.MaxiCode;
 import uk.org.okapibarcode.graphics.Color;
 import uk.org.okapibarcode.output.Java2DRenderer;
-
-import java.awt.Graphics2D;
-import java.awt.geom.AffineTransform;
 
 /**
  * Draws ^BD Maxicode symbols via OkapiBarcode.
@@ -25,33 +24,36 @@ import java.awt.geom.AffineTransform;
  */
 final class MaxicodeRenderer {
 
-    /** Physical size of one Okapi layout unit. Symbol measured 210 x 202 dots at 8 dpmm. */
-    private static final double MM_PER_OKAPI_UNIT = 0.3564;
+  /** Physical size of one Okapi layout unit. Symbol measured 210 x 202 dots at 8 dpmm. */
+  private static final double MM_PER_OKAPI_UNIT = 0.3564;
 
-    private MaxicodeRenderer() {}
+  private MaxicodeRenderer() {
+  }
 
-    static void draw(Graphics2D g, BarcodeMaxicode bc, int dpmm) {
-        BarcodeMaxicode.Input input = bc.parseInput();
-        if (input == null) return;
-
-        MaxiCode symbol = new MaxiCode();
-        symbol.setMode(bc.mode);
-        // Only the postal modes carry a primary message; 4-6 encode everything as secondary
-        if (bc.mode == 2 || bc.mode == 3) {
-            symbol.setPrimary(input.primary());
-        }
-
-        try {
-            symbol.setContent(input.secondary());
-        } catch (Exception e) {
-            return;   // unencodable payload: skip the symbol rather than fail the whole label
-        }
-
-        // No offset: Okapi's symbol box carries its own margin, which lines up with the
-        // ^FO origin. Adding one on top shifts the symbol down and to the right.
-        AffineTransform saved = g.getTransform();
-        g.translate(bc.position.x, bc.position.y);
-        new Java2DRenderer(g, MM_PER_OKAPI_UNIT * dpmm, Color.WHITE, Color.BLACK).render(symbol);
-        g.setTransform(saved);
+  static void draw(Graphics2D g, BarcodeMaxicode bc, int dpmm) {
+    BarcodeMaxicode.Input input = bc.parseInput();
+    if (input == null) {
+      return;
     }
+
+    MaxiCode symbol = new MaxiCode();
+    symbol.setMode(bc.mode());
+    // Only the postal modes carry a primary message; 4-6 encode everything as secondary
+    if (bc.mode() == 2 || bc.mode() == 3) {
+      symbol.setPrimary(input.primary());
+    }
+
+    try {
+      symbol.setContent(input.secondary());
+    } catch (Exception e) {
+      return;   // unencodable payload: skip the symbol rather than fail the whole label
+    }
+
+    // No offset: Okapi's symbol box carries its own margin, which lines up with the
+    // ^FO origin. Adding one on top shifts the symbol down and to the right.
+    AffineTransform saved = g.getTransform();
+    g.translate(bc.position().x(), bc.position().y());
+    new Java2DRenderer(g, MM_PER_OKAPI_UNIT * dpmm, Color.WHITE, Color.BLACK).render(symbol);
+    g.setTransform(saved);
+  }
 }

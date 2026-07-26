@@ -8,22 +8,23 @@ import java.util.List;
  */
 final class TemplateCommands {
 
-    private TemplateCommands() {}
+  private TemplateCommands() {
+  }
 
-    static void register(List<CommandParser> into) {
+  static void register(List<CommandParser> into) {
 
-        // ^DF — Download Format: stores the label being parsed as a named template
-        into.add(CommandParser.of("^DF", (command, p) -> {
-            String path = command.length() > 3 ? command.substring(3).trim() : "";
-            p.nextDownloadFormatName = path.isEmpty() ? "R:UNKNOWN.ZPL" : path;
-            return null;
-        }));
+    // ^DF — Download Format: stores the label being parsed as a named template
+    into.add(CommandParser.of("^DF", (command, p) -> {
+      String path = command.length() > 3 ? command.substring(3).trim() : "";
+      p.nextDownloadFormatName = path.isEmpty() ? "R:UNKNOWN.ZPL" : path;
+      return null;
+    }));
 
-        // ^XF — Recall Format: retrieves a stored template
-        into.add(CommandParser.of("^XF", (command, p) -> {
-            String path = command.length() > 3 ? command.substring(3).trim() : "";
-            StoredFormat sf = p.storedFormats.get(path);
-            return sf == null ? null : sf.toRecalledFormat();
-        }));
-    }
+    // ^XF — Recall Format: retrieves a stored template
+    into.add(CommandParser.of("^XF", (command, p) -> {
+      String path = command.length() > 3 ? command.substring(3).trim() : "";
+      StoredFormat sf = p.storedFormats.get(path);
+      return sf == null ? null : sf.toRecalledFormat();
+    }));
+  }
 }

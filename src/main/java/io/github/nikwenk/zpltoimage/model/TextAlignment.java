@@ -5,15 +5,20 @@ package io.github.nikwenk.zpltoimage.model;
  * Distinct from {@link FieldAlignment}, which positions the field origin itself.
  */
 public enum TextAlignment {
-    LEFT, RIGHT, JUSTIFIED, CENTER;
+  LEFT,
+  RIGHT,
+  JUSTIFIED,
+  CENTER;
 
-    public static TextAlignment fromZplCode(String s) {
-        if (s == null || s.isEmpty()) return LEFT;
-        return switch (Character.toUpperCase(s.charAt(0))) {
-            case 'R' -> RIGHT;
-            case 'J' -> JUSTIFIED;
-            case 'C' -> CENTER;
-            default  -> LEFT;
-        };
+  public static TextAlignment fromZplCode(String s) {
+    if (s == null || s.isEmpty()) {
+      return LEFT;
     }
+    return switch (Character.toUpperCase(s.charAt(0))) {
+      case 'R' -> RIGHT;
+      case 'J' -> JUSTIFIED;
+      case 'C' -> CENTER;
+      default -> LEFT;
+    };
+  }
 }

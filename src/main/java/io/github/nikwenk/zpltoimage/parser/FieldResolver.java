@@ -1,159 +1,197 @@
 package io.github.nikwenk.zpltoimage.parser;
 
-import io.github.nikwenk.zpltoimage.model.*;
+import io.github.nikwenk.zpltoimage.model.Barcode128;
+import io.github.nikwenk.zpltoimage.model.Barcode2of5;
+import io.github.nikwenk.zpltoimage.model.Barcode39;
+import io.github.nikwenk.zpltoimage.model.BarcodeAztec;
+import io.github.nikwenk.zpltoimage.model.BarcodeDatamatrix;
+import io.github.nikwenk.zpltoimage.model.BarcodeEan13;
+import io.github.nikwenk.zpltoimage.model.BarcodeMaxicode;
+import io.github.nikwenk.zpltoimage.model.BarcodePdf417;
+import io.github.nikwenk.zpltoimage.model.BarcodeQr;
+import io.github.nikwenk.zpltoimage.model.FieldBlock;
+import io.github.nikwenk.zpltoimage.model.FontOrientation;
+import io.github.nikwenk.zpltoimage.model.GraphicBox;
+import io.github.nikwenk.zpltoimage.model.GraphicCircle;
+import io.github.nikwenk.zpltoimage.model.GraphicDiagonalLine;
+import io.github.nikwenk.zpltoimage.model.LabelElement;
+import io.github.nikwenk.zpltoimage.model.LineColor;
+import io.github.nikwenk.zpltoimage.model.TextField;
 
 /** Resolves a FieldState + data string into a concrete element. */
 public final class FieldResolver {
 
-    private FieldResolver() {}
+  private FieldResolver() {
+  }
 
-    /**
-     * Builds the element a field describes, or null if there is nothing to draw.
-     *
-     * <p>{@code field.element} is null for a plain text field, so the switch spells out
-     * {@code case null} — a pattern switch would otherwise throw on it.
-     */
-    public static LabelElement resolve(FieldState field, String data) {
-        if (field == null) return null;
-
-        return switch (field.element) {
-            case BarcodeConfig.Code128 bc -> new Barcode128(field.position, bc.orientation(),
-                bc.height(), field.moduleWidth, bc.line(), bc.lineAbove(), bc.checkDigit(),
-                bc.mode(), field.reversePrint, data);
-
-            case BarcodeConfig.Ean13 bc -> new BarcodeEan13(field.position, bc.orientation(),
-                bc.height(), field.moduleWidth, bc.line(), bc.lineAbove(), field.reversePrint, data);
-
-            case BarcodeConfig.TwoOf5 bc -> new Barcode2of5(field.position, bc.orientation(),
-                bc.height(), field.moduleWidth, field.widthRatio, bc.line(), bc.lineAbove(),
-                bc.checkDigit(), field.reversePrint, data);
-
-            case BarcodeConfig.Code39 bc -> new Barcode39(field.position, bc.orientation(),
-                bc.height(), field.moduleWidth, field.widthRatio, bc.line(), bc.lineAbove(),
-                bc.checkDigit(), bc.mod43(), field.reversePrint, data);
-
-            case BarcodeConfig.Pdf417 bc -> new BarcodePdf417(field.position, bc.orientation(),
-                bc.height(), field.moduleWidth, bc.securityLevel(), bc.dataColumns(), bc.rows(),
-                bc.truncated(), field.reversePrint, data);
-
-            case BarcodeConfig.Aztec bc -> new BarcodeAztec(field.position, bc.orientation(),
-                bc.magnification(), bc.size(), field.reversePrint, data);
-
-            case BarcodeConfig.Datamatrix bc -> new BarcodeDatamatrix(field.position,
-                bc.orientation(), bc.height(), bc.qualityLevel(), bc.columns(), bc.rows(),
-                field.reversePrint, data);
-
-            case BarcodeConfig.Qr bc -> new BarcodeQr(field.position, bc.magnification(),
-                field.height, field.reversePrint, data);
-
-            case BarcodeConfig.Maxicode bc -> new BarcodeMaxicode(field.position, bc.mode(),
-                field.reversePrint, data);
-
-            case ShapeConfig.Box s -> new GraphicBox(field.position, s.width(), s.height(),
-                s.borderThickness(), s.lineColor(), s.cornerRounding(), field.reversePrint);
-
-            case ShapeConfig.Circle s -> new GraphicCircle(field.position, s.diameter(),
-                s.borderThickness(), s.lineColor(), field.reversePrint);
-
-            case ShapeConfig.DiagonalLine s -> new GraphicDiagonalLine(field.position,
-                s.width(), s.height(), s.borderThickness(), s.lineColor(), s.orientation(),
-                field.reversePrint);
-
-            case FieldBlock fb -> toTextField(data, field, fb);
-
-            // No barcode and no block: a plain text field
-            case null, default -> toTextField(data, field, null);
-        };
+  /**
+   * Builds the element a field describes, or null if there is nothing to draw.
+   *
+   * <p>{@code field.element} is null for a plain text field, so the switch spells out
+   * {@code case null} — a pattern switch would otherwise throw on it.
+   */
+  public static LabelElement resolve(FieldState field, String data) {
+    if (field == null) {
+      return null;
     }
 
-    private static TextField toTextField(String text, FieldState field, FieldBlock block) {
-        // ^GS renders a symbol glyph, so only the selecting character is kept
-        if ("GS".equals(field.font.name)) {
-            String symbol = toGraphicSymbolText(text);
-            if (symbol.isEmpty()) return null;
-            return new TextField(field.font.withAdjustedSizes(), field.position,
-                field.alignment, symbol, null, field.reversePrint);
-        }
+    return switch (field.element()) {
+      case BarcodeConfig.Code128 bc -> new Barcode128(field.position(), bc.orientation(),
+          bc.height(), field.moduleWidth(), bc.line(), bc.lineAbove(), bc.checkDigit(),
+          bc.mode(), field.reversePrint(), data);
 
-        // \& is ZPL line break
-        text = text.replace("\\&", "\n");
-        // Payload bytes are still in the printer's code page until ^CI is applied
-        text = Encodings.toUnicodeText(text, field.currentCharset);
+      case BarcodeConfig.Ean13 bc -> new BarcodeEan13(field.position(), bc.orientation(),
+          bc.height(), field.moduleWidth(), bc.line(), bc.lineAbove(), field.reversePrint(), data);
 
-        return new TextField(
-            field.font.withAdjustedSizes(),
-            field.position,
-            field.alignment,
-            text,
-            block,
-            field.reversePrint
-        );
+      case BarcodeConfig.TwoOf5 bc -> new Barcode2of5(field.position(), bc.orientation(),
+          bc.height(), field.moduleWidth(), field.widthRatio(), bc.line(), bc.lineAbove(),
+          bc.checkDigit(), field.reversePrint(), data);
+
+      case BarcodeConfig.Code39 bc -> new Barcode39(field.position(), bc.orientation(),
+          bc.height(), field.moduleWidth(), field.widthRatio(), bc.line(), bc.lineAbove(),
+          bc.checkDigit(), bc.mod43(), field.reversePrint(), data);
+
+      case BarcodeConfig.Pdf417 bc -> new BarcodePdf417(field.position(), bc.orientation(),
+          bc.height(), field.moduleWidth(), bc.securityLevel(), bc.dataColumns(), bc.rows(),
+          bc.truncated(), field.reversePrint(), data);
+
+      case BarcodeConfig.Aztec bc -> new BarcodeAztec(field.position(), bc.orientation(),
+          bc.magnification(), bc.size(), field.reversePrint(), data);
+
+      case BarcodeConfig.Datamatrix bc -> new BarcodeDatamatrix(field.position(),
+          bc.orientation(), bc.height(), bc.qualityLevel(), bc.columns(), bc.rows(),
+          field.reversePrint(), data);
+
+      case BarcodeConfig.Qr bc -> new BarcodeQr(field.position(), bc.magnification(),
+          field.height(), field.reversePrint(), data);
+
+      case BarcodeConfig.Maxicode bc -> new BarcodeMaxicode(field.position(), bc.mode(),
+          field.reversePrint(), data);
+
+      case ShapeConfig.Box s -> new GraphicBox(field.position(), s.width(), s.height(),
+          s.borderThickness(), s.lineColor(), s.cornerRounding(), field.reversePrint());
+
+      case ShapeConfig.Circle s -> new GraphicCircle(field.position(), s.diameter(),
+          s.borderThickness(), s.lineColor(), field.reversePrint());
+
+      case ShapeConfig.DiagonalLine s -> new GraphicDiagonalLine(field.position(),
+          s.width(), s.height(), s.borderThickness(), s.lineColor(), s.orientation(),
+          field.reversePrint());
+
+      case FieldBlock fb -> toTextField(data, field, fb);
+
+      // No barcode and no block: a plain text field
+      case null, default -> toTextField(data, field, null);
+    };
+  }
+
+  private static TextField toTextField(String text, FieldState field, FieldBlock block) {
+    // ^GS renders a symbol glyph, so only the selecting character is kept
+    if ("GS".equals(field.font().name())) {
+      String symbol = toGraphicSymbolText(text);
+      if (symbol.isEmpty()) {
+        return null;
+      }
+      return new TextField(field.font().withAdjustedSizes(), field.position(),
+          field.alignment(), symbol, null, field.reversePrint());
     }
 
-    /** Keeps leading spaces and the first A-E symbol selector, discarding the rest. */
-    private static String toGraphicSymbolText(String text) {
-        StringBuilder res = new StringBuilder();
-        for (char c : text.toCharArray()) {
-            if (c == ' ') { res.append(c); continue; }
-            if (c >= 'A' && c <= 'E') res.append(c);
-            break;
-        }
-        return res.toString();
+    // \& is ZPL line break
+    text = text.replace("\\&", "\n");
+    // Payload bytes are still in the printer's code page until ^CI is applied
+    text = Encodings.toUnicodeText(text, field.currentCharset());
+
+    return new TextField(
+        field.font().withAdjustedSizes(),
+        field.position(),
+        field.alignment(),
+        text,
+        block,
+        field.reversePrint()
+    );
+  }
+
+  /** Keeps leading spaces and the first A-E symbol selector, discarding the rest. */
+  private static String toGraphicSymbolText(String text) {
+    StringBuilder res = new StringBuilder();
+    for (char c : text.toCharArray()) {
+      if (c == ' ') {
+        res.append(c);
+        continue;
+      }
+      if (c >= 'A' && c <= 'E') {
+        res.append(c);
+      }
+      break;
+    }
+    return res.toString();
+  }
+
+  // ------------------------------------------------------------------
+  // Shape parameters stored on VirtualPrinter.nextElementFieldElement.
+  //
+  // Like barcodes, the geometric primitives are only turned into elements at ^FS. That
+  // is what a printer does — a field is defined by everything between its start and ^FS,
+  // so ^GB may legitimately appear before its own ^FO. Emitting the shape as soon as ^GB
+  // is read would bind it to whatever position happened to be current at that moment.
+
+  public sealed interface ShapeConfig
+      permits ShapeConfig.Box, ShapeConfig.Circle, ShapeConfig.DiagonalLine {
+
+    record Box(int width, int height, int borderThickness, LineColor lineColor,
+               int cornerRounding) implements ShapeConfig {
     }
 
-    // ------------------------------------------------------------------
-    // Shape parameters stored on VirtualPrinter.nextElementFieldElement.
-    //
-    // Like barcodes, the geometric primitives are only turned into elements at ^FS. That
-    // is what a printer does — a field is defined by everything between its start and ^FS,
-    // so ^GB may legitimately appear before its own ^FO. Emitting the shape as soon as ^GB
-    // is read would bind it to whatever position happened to be current at that moment.
-
-    public sealed interface ShapeConfig
-        permits ShapeConfig.Box, ShapeConfig.Circle, ShapeConfig.DiagonalLine {
-
-        record Box(int width, int height, int borderThickness, LineColor lineColor,
-                   int cornerRounding) implements ShapeConfig {}
-
-        record Circle(int diameter, int borderThickness, LineColor lineColor)
-            implements ShapeConfig {}
-
-        record DiagonalLine(int width, int height, int borderThickness, LineColor lineColor,
-                            char orientation) implements ShapeConfig {}
+    record Circle(int diameter, int borderThickness, LineColor lineColor)
+        implements ShapeConfig {
     }
 
-    // ------------------------------------------------------------------
-    // Barcode config types stored on VirtualPrinter.nextElementFieldElement
-    // These hold command-time parameters; data is added at ^FS resolve time.
-
-    public sealed interface BarcodeConfig permits
-        BarcodeConfig.Code128, BarcodeConfig.Ean13, BarcodeConfig.TwoOf5,
-        BarcodeConfig.Code39, BarcodeConfig.Pdf417, BarcodeConfig.Aztec,
-        BarcodeConfig.Datamatrix, BarcodeConfig.Qr, BarcodeConfig.Maxicode {
-
-        record Code128(FontOrientation orientation, int height, boolean line,
-                       boolean lineAbove, boolean checkDigit, char mode) implements BarcodeConfig {}
-
-        record Ean13(FontOrientation orientation, int height, boolean line,
-                     boolean lineAbove, boolean checkDigit) implements BarcodeConfig {}
-
-        record TwoOf5(FontOrientation orientation, int height, boolean line,
-                      boolean lineAbove, boolean checkDigit) implements BarcodeConfig {}
-
-        record Code39(FontOrientation orientation, int height, boolean line,
-                      boolean lineAbove, boolean checkDigit, boolean mod43) implements BarcodeConfig {}
-
-        record Pdf417(FontOrientation orientation, int height, int securityLevel,
-                      int dataColumns, int rows, boolean truncated) implements BarcodeConfig {}
-
-        record Aztec(FontOrientation orientation, int magnification,
-                     int size) implements BarcodeConfig {}
-
-        record Datamatrix(FontOrientation orientation, int height, int qualityLevel,
-                          int columns, int rows) implements BarcodeConfig {}
-
-        record Qr(int magnification) implements BarcodeConfig {}
-
-        record Maxicode(int mode) implements BarcodeConfig {}
+    record DiagonalLine(int width, int height, int borderThickness, LineColor lineColor,
+                        char orientation) implements ShapeConfig {
     }
+  }
+
+  // ------------------------------------------------------------------
+  // Barcode config types stored on VirtualPrinter.nextElementFieldElement
+  // These hold command-time parameters; data is added at ^FS resolve time.
+
+  public sealed interface BarcodeConfig permits
+      BarcodeConfig.Code128, BarcodeConfig.Ean13, BarcodeConfig.TwoOf5,
+      BarcodeConfig.Code39, BarcodeConfig.Pdf417, BarcodeConfig.Aztec,
+      BarcodeConfig.Datamatrix, BarcodeConfig.Qr, BarcodeConfig.Maxicode {
+
+    record Code128(FontOrientation orientation, int height, boolean line,
+                   boolean lineAbove, boolean checkDigit, char mode) implements BarcodeConfig {
+    }
+
+    record Ean13(FontOrientation orientation, int height, boolean line,
+                 boolean lineAbove, boolean checkDigit) implements BarcodeConfig {
+    }
+
+    record TwoOf5(FontOrientation orientation, int height, boolean line,
+                  boolean lineAbove, boolean checkDigit) implements BarcodeConfig {
+    }
+
+    record Code39(FontOrientation orientation, int height, boolean line,
+                  boolean lineAbove, boolean checkDigit, boolean mod43) implements BarcodeConfig {
+    }
+
+    record Pdf417(FontOrientation orientation, int height, int securityLevel,
+                  int dataColumns, int rows, boolean truncated) implements BarcodeConfig {
+    }
+
+    record Aztec(FontOrientation orientation, int magnification,
+                 int size) implements BarcodeConfig {
+    }
+
+    record Datamatrix(FontOrientation orientation, int height, int qualityLevel,
+                      int columns, int rows) implements BarcodeConfig {
+    }
+
+    record Qr(int magnification) implements BarcodeConfig {
+    }
+
+    record Maxicode(int mode) implements BarcodeConfig {
+    }
+  }
 }

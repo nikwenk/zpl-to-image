@@ -14,6 +14,6 @@ public sealed interface LabelElement permits
     Barcode128, Barcode2of5, Barcode39, BarcodeAztec, BarcodeDatamatrix,
     BarcodeEan13, BarcodeMaxicode, BarcodePdf417, BarcodeQr {
 
-    /** Whether ^FR / ^LR asked for this element to invert the pixels it covers. */
-    boolean isReversePrint();
+  /** Whether ^FR / ^LR asked for this element to invert the pixels it covers. */
+  boolean reversePrint();
 }
