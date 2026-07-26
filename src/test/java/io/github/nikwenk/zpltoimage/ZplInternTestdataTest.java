@@ -23,86 +23,86 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class ZplInternTestdataTest {
 
-    private static final Path OUTPUT_DIR = Path.of("build/test-actual-intern");
+  private static final Path OUTPUT_DIR = Path.of("build/test-actual-intern");
 
-    @Test
-    void renderNveShippingLabel_returnsPng() throws Exception {
-        // 155 x 273 mm @ 8 dpmm matches the ^PW1240 / ^LL2185 dot counts in the ZPL
-        RenderOptions opts = RenderOptions.builder()
-                .widthMm(155)
-                .heightMm(273.125)
-                .dpmm(8)
-                .build();
+  @Test
+  void renderNveShippingLabel_returnsPng() throws Exception {
+    // 155 x 273 mm @ 8 dpmm matches the ^PW1240 / ^LL2185 dot counts in the ZPL
+    RenderOptions opts = RenderOptions.builder()
+        .widthMm(155)
+        .heightMm(273.125)
+        .dpmm(8)
+        .build();
 
-        BufferedImage img = renderAndSave("nve_shipping_label", opts);
-        assertEquals(1240, img.getWidth(), "Width must match PW dot count");
-        assertEquals(2185, img.getHeight(), "Height must match LL dot count");
-    }
+    BufferedImage img = renderAndSave("nve_shipping_label", opts);
+    assertEquals(1240, img.getWidth(), "Width must match PW dot count");
+    assertEquals(2185, img.getHeight(), "Height must match LL dot count");
+  }
 
-    @Test
-    void renderEinlagerungMusterLabel_returnsPng() throws Exception {
-        RenderOptions opts = RenderOptions.builder()
-                .widthMm(76)
-                .heightMm(50)
-                .dpmm(12)
-                .build();
+  @Test
+  void renderEinlagerungMusterLabel_returnsPng() throws Exception {
+    RenderOptions opts = RenderOptions.builder()
+        .widthMm(76)
+        .heightMm(50)
+        .dpmm(12)
+        .build();
 
-        renderAndSave("einlagerung_muster", opts);
-    }
+    renderAndSave("einlagerung_muster", opts);
+  }
 
-    @Test
-    void renderDhlExternLabel_returnsPng() throws Exception {
-        RenderOptions opts = RenderOptions.builder()
-                .widthMm(100)
-                .heightMm(160)
-                .dpmm(12)
-                .build();
+  @Test
+  void renderDhlExternLabel_returnsPng() throws Exception {
+    RenderOptions opts = RenderOptions.builder()
+        .widthMm(100)
+        .heightMm(160)
+        .dpmm(12)
+        .build();
 
-        renderAndSave("dhl_externes_system", opts);
-    }
+    renderAndSave("dhl_externes_system", opts);
+  }
 
-    @Test
-    void renderEmptyZpl_throwsParseException() {
-        assertThrows(ZplParseException.class, () -> ZplToImage.render(""));
-    }
+  @Test
+  void renderEmptyZpl_throwsParseException() {
+    assertThrows(ZplParseException.class, () -> ZplToImage.render(""));
+  }
 
-    @Test
-    void renderNoLabel_throwsParseException() {
-        // ZPL without ^XA…^XZ contains no labels
-        assertThrows(ZplParseException.class, () -> ZplToImage.render("^FO10,10^GB100,100,3^FS"));
-    }
+  @Test
+  void renderNoLabel_throwsParseException() {
+    // ZPL without ^XA…^XZ contains no labels
+    assertThrows(ZplParseException.class, () -> ZplToImage.render("^FO10,10^GB100,100,3^FS"));
+  }
 
-    // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
 
-    /**
-     * Renders {@code <name>.zpl} from intern-testdata, asserts it decodes, and writes the PNG
-     * to {@code build/test-actual-intern/<name>.png}.
-     *
-     * @return the decoded image, for callers that assert on its dimensions
-     */
-    private static BufferedImage renderAndSave(String name, RenderOptions opts) throws Exception {
-        // intern-testdata holds real customer labels and is git-ignored; skip when it isn't present locally.
-        assumeTrue(
-                ZplInternTestdataTest.class.getClassLoader().getResource("intern-testdata/" + name + ".zpl") != null,
-                "intern-testdata not available (real-world labels are not committed) — skipping");
+  /**
+   * Renders {@code <name>.zpl} from intern-testdata, asserts it decodes, and writes the PNG
+   * to {@code build/test-actual-intern/<name>.png}.
+   *
+   * @return the decoded image, for callers that assert on its dimensions
+   */
+  private static BufferedImage renderAndSave(String name, RenderOptions opts) throws Exception {
+    // intern-testdata holds real customer labels and is git-ignored; skip when it isn't present locally.
+    assumeTrue(
+        ZplInternTestdataTest.class.getClassLoader().getResource("intern-testdata/" + name + ".zpl") != null,
+        "intern-testdata not available (real-world labels are not committed) — skipping");
 
-        byte[] zpl = ZplTestdataTest.loadResource("intern-testdata/" + name + ".zpl");
-        byte[] png = ZplToImage.render(zpl, opts);
+    byte[] zpl = ZplTestdataTest.loadResource("intern-testdata/" + name + ".zpl");
+    byte[] png = ZplToImage.render(zpl, opts);
 
-        assertNotNull(png);
-        assertTrue(png.length > 0, "PNG output must not be empty");
+    assertNotNull(png);
+    assertTrue(png.length > 0, "PNG output must not be empty");
 
-        BufferedImage img = ImageIO.read(new ByteArrayInputStream(png));
-        assertNotNull(img, "Output must be a decodable PNG");
+    BufferedImage img = ImageIO.read(new ByteArrayInputStream(png));
+    assertNotNull(img, "Output must be a decodable PNG");
 
-        write(name + ".png", png);
-        return img;
-    }
+    write(name + ".png", png);
+    return img;
+  }
 
-    private static void write(String fileName, byte[] png) throws IOException {
-        Files.createDirectories(OUTPUT_DIR);
-        Path out = OUTPUT_DIR.resolve(fileName);
-        Files.write(out, png);
-        System.out.println("PNG written to: " + out.toAbsolutePath());
-    }
+  private static void write(String fileName, byte[] png) throws IOException {
+    Files.createDirectories(OUTPUT_DIR);
+    Path out = OUTPUT_DIR.resolve(fileName);
+    Files.write(out, png);
+    System.out.println("PNG written to: " + out.toAbsolutePath());
+  }
 }
