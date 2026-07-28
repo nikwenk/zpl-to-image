@@ -30,6 +30,9 @@ Thumbs.db
 # ...but the checked-in golden references and public test inputs must be tracked
 !src/test/resources/**/*.png
 
+# --- Vendor manuals kept locally for lookup (large PDFs, not ours to redistribute) ---
+docs/
+
 # --- Real-world customer labels: never commit (real addresses / tracking data). ---
 # Kept local-only; ZplInternTestdataTest skips these when the folder is absent.
 # This rule sits AFTER the PNG negation above so it wins for everything in the folder.

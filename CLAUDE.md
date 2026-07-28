@@ -69,6 +69,11 @@ The original Go reference implementation lives upstream at [ingridhq/zebrash](ht
 
 ## Reference Implementation
 
+What each ZPL command does and what its parameters mean is specified in Zebra's
+[ZPL II Programming Guide](https://www.zebra.com/content/dam/zebra/manuals/printers/common/programming/zpl-zbi2-pm-en.pdf)
+(17 MB PDF). That manual is the authority on intended behaviour; keep a local copy at
+`docs/zpl-ii-programming-guide.pdf` (git-ignored) instead of re-downloading it.
+
 The original Go source lives upstream at [ingridhq/zebrash](https://github.com/ingridhq/zebrash):
 
 - `parser.go` — ZPL command parsing
@@ -78,6 +83,12 @@ The original Go source lives upstream at [ingridhq/zebrash](https://github.com/i
 - `internal/` — internal helpers
 
 When the Java behaviour is unclear or a bug is suspected, check the equivalent logic in the Go source first.
+
+**Deviating from zebrash is wanted when it fixes a real defect** — it is a working implementation
+to compare against, not an authority to be reproduced bug-for-bug. Where it disagrees with the
+manual or with real printer output, they win. Leave a comment at the deviation naming the upstream
+behaviour, and expect the goldens in `src/test/resources/testdata/` to shift, since zebrash
+rasterised them.
 
 ## Dependencies
 
