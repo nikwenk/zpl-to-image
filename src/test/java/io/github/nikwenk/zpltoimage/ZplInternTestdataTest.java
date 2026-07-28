@@ -51,6 +51,18 @@ class ZplInternTestdataTest {
   }
 
   @Test
+  void renderEinlagerungKolloLabel_returnsPng() throws Exception {
+    // ^PW607 at 8 dpmm is the 76 mm width; the label carries no ^LL, 50 mm covers its content
+    RenderOptions opts = RenderOptions.builder()
+        .widthMm(76)
+        .heightMm(50)
+        .dpmm(8)
+        .build();
+
+    renderAndSave("einlagerung_kollo", opts);
+  }
+
+  @Test
   void renderDhlExternLabel_returnsPng() throws Exception {
     RenderOptions opts = RenderOptions.builder()
         .widthMm(100)
