@@ -20,6 +20,11 @@ A port of the Go library [zebrash](https://github.com/ingridhq/zebrash).
 Requires **Java 21**. Runtime dependencies (both Apache-2.0):
 `com.google.zxing:core` and `uk.org.okapibarcode:okapibarcode`.
 
+## Getting the library
+
+Not on Maven Central. Grab the JAR, sources, javadoc and POM from the
+[latest release](https://github.com/nikwenk/zpl-to-image/releases/latest).
+
 ## Usage
 
 ```java

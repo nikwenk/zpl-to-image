@@ -11,6 +11,8 @@ version = findProperty('releaseVersion') ?: '1.0.0'
 java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
+    withSourcesJar()
+    withJavadocJar()
 }
 
 repositories {
@@ -38,13 +40,25 @@ test {
     useJUnitPlatform()
 }
 
-// Generates a Maven POM (with runtime dependencies) alongside the JAR, so consumers
-// resolve zxing/okapibarcode transitively. Publish with `./gradlew publishToMavenLocal`
-// (or `publish` to a configured repository).
+// Only the POM is distributed, so a POM claiming a Gradle module descriptor that is
+// not shipped alongside it would be misleading.
+tasks.withType(GenerateModuleMetadata).configureEach {
+    enabled = false
+}
+
+// Stages JAR, sources, javadoc and a POM (with runtime dependencies, so consumers
+// resolve zxing/okapibarcode transitively) into build/staged-repo in Maven layout.
+// The release workflow attaches those files to the GitHub release.
 publishing {
     publications {
         mavenJava(MavenPublication) {
             from components.java
+        }
+    }
+    repositories {
+        maven {
+            name = 'stage'
+            url = layout.buildDirectory.dir('staged-repo')
         }
     }
 }

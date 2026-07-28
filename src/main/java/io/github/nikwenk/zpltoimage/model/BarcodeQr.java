@@ -2,7 +2,7 @@ package io.github.nikwenk.zpltoimage.model;
 
 public record BarcodeQr(LabelPosition position, int magnification, int height, boolean reversePrint, String data) implements LabelElement {
 
-  /** Parses the ZPL QR data format: <errorLevel><,A|M>,<mode><data> */
+  /** Parses the ZPL QR data format: {@code <errorLevel><,A|M>,<mode><data>} */
   public QrInput parseInput() {
     if (data == null || data.length() < 4) {
       return null;

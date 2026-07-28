@@ -17,8 +17,12 @@ jobs:
           java-version: '21'
           cache: gradle
       # Derive the artifact version from the tag: v1.2.3 -> 1.2.3
-      - run: ./gradlew build -PreleaseVersion="${GITHUB_REF_NAME#v}" --no-daemon
+      - run: ./gradlew build publishMavenJavaPublicationToStageRepository -PreleaseVersion="${GITHUB_REF_NAME#v}" --no-daemon
+      # JAR, sources, javadoc and POM; checksums are left out because Nexus
+      # regenerates them on upload.
       - uses: softprops/action-gh-release@v2
         with:
-          files: build/libs/*.jar
+          files: |
+            build/staged-repo/io/github/nikwenk/zpl-to-image/*/*.jar
+            build/staged-repo/io/github/nikwenk/zpl-to-image/*/*.pom
           generate_release_notes: true
