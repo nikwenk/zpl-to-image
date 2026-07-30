@@ -41,12 +41,15 @@ final class BarcodeRenderer {
   }
 
   static void drawCode39(Graphics2D g, Barcode39 bc) {
-    boolean[] bars = Barcodes.code39(bc.data(), bc.widthRatio());
+    boolean[] bars = Barcodes.code39(bc.data(), bc.widthRatio(), bc.mod43());
     if (bars == null) {
       return;
     }
+    // The check character appears in the interpretation line as well, inside the asterisks.
+    String line = "*" + bc.data()
+        + (bc.mod43() ? String.valueOf(Barcodes.code39CheckChar(bc.data())) : "") + "*";
     drawBars(g, bars, bc.position(), bc.orientation(), bc.moduleWidth(), bc.height(),
-        bc.line(), bc.lineAbove(), "*" + bc.data() + "*");
+        bc.line(), bc.lineAbove(), line);
   }
 
   static void draw2of5(Graphics2D g, Barcode2of5 bc) {
@@ -198,7 +201,8 @@ final class BarcodeRenderer {
   // 2D symbologies
 
   static void drawPdf417(Graphics2D g, BarcodePdf417 bc) {
-    boolean[][] modules = Barcodes.pdf417(bc.data(), bc.securityLevel(), bc.dataColumns(), bc.rows());
+    boolean[][] modules = Barcodes.pdf417(bc.data(), bc.securityLevel(), bc.dataColumns(),
+        bc.rows(), bc.truncated());
     if (modules == null || modules.length == 0) {
       return;
     }
@@ -209,8 +213,8 @@ final class BarcodeRenderer {
     Placement.drawImage(g, img, bc.position(), bc.orientation());
   }
 
-  static void drawAztec(Graphics2D g, BarcodeAztec bc) {
-    int mag = Math.max(bc.magnification(), 1);
+  static void drawAztec(Graphics2D g, BarcodeAztec bc, int dpmm) {
+    int mag = bc.magnification() > 0 ? bc.magnification() : defaultMagnification(dpmm);
     BufferedImage img = Barcodes.aztec(bc.data(), bc.size(), mag);
     if (img == null) {
       return;
@@ -221,11 +225,11 @@ final class BarcodeRenderer {
   static void drawDatamatrix(Graphics2D g, BarcodeDatamatrix bc) {
     // ^BX height is the per-module scale, not a pixel dimension.
     int scale = Math.max(bc.height(), 1);
-    drawMatrix(g, Barcodes.dataMatrix(bc.data(), bc.columns(), bc.rows()),
+    drawMatrix(g, Barcodes.dataMatrix(bc.data(), bc.columns(), bc.rows(), bc.gs1()),
         bc.position(), bc.orientation(), scale, scale);
   }
 
-  static void drawQr(Graphics2D g, BarcodeQr bc) {
+  static void drawQr(Graphics2D g, BarcodeQr bc, int dpmm) {
     BarcodeQr.QrInput input = bc.parseInput();
     if (input == null) {
       return;
@@ -236,7 +240,7 @@ final class BarcodeRenderer {
       return;
     }
 
-    int mag = Math.max(bc.magnification(), 1);
+    int mag = bc.magnification() > 0 ? bc.magnification() : defaultMagnification(dpmm);
     BufferedImage img = matrixToImage(m, mag, mag);
 
     // ^BY height shifts the code vertically, but only when positioned via ^FO.
@@ -248,6 +252,15 @@ final class BarcodeRenderer {
       y = Math.max(bc.position().y() - img.getHeight(), 0) - mag * 7;
     }
     g.drawImage(img, x, y, null);
+  }
+
+  /**
+   * ^BQ and ^BO leave their magnification to the print resolution: 1 at 150 dpi, 2 at
+   * 200, 3 at 300 and 6 at 600 (guide p. 128), which is dpmm / 4 for every standard
+   * Zebra resolution.
+   */
+  private static int defaultMagnification(int dpmm) {
+    return Math.max(dpmm / 4, 1);
   }
 
   private static void drawMatrix(Graphics2D g, BitMatrix m, LabelPosition pos,

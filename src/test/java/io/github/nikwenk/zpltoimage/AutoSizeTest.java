@@ -83,6 +83,10 @@ class AutoSizeTest {
   /**
    * The first canvas is sized from the field origins, which says nothing about how far an
    * element reaches. A long block of text starting near the origin must still come out whole.
+   *
+   * <p>Clipping cannot be detected at the output edge: the margin is added around the
+   * cropped ink, so ink never touches the edge even when the paint canvas cut it off.
+   * The reference is therefore the same label on a fixed canvas known to be large enough.
    */
   @Test
   void contentReachingFarPastItsOriginIsNotClipped() throws Exception {
@@ -90,14 +94,27 @@ class AutoSizeTest {
         + "Sehr langer Text der weit ueber den Feldursprung hinausreicht und die "
         + "erste Leinwand deutlich uebersteigt damit das Nachwachsen greift^FS^XZ";
 
-    RenderResult result = render(wide, auto().build());
-    BufferedImage img = decode(result);
+    BufferedImage reference = decode(render(wide, RenderOptions.builder()
+        .widthMm(600).heightMm(100).dpmm(DPMM).grayscaleOutput(false).build()));
+    int referenceWidth = Ink.width(reference);
+    assertTrue(referenceWidth > 1000, "Reference must be a wide text run, got " + referenceWidth);
+
+    BufferedImage img = decode(render(wide, auto().build()));
+    assertEquals(referenceWidth, Ink.width(img), "Content was clipped by the canvas growth");
+  }
+
+  /**
+   * A single element may reach thousands of dots past its origin. The canvas must keep
+   * growing until the ink converges instead of giving up after a fixed number of attempts
+   * — and it must grow per axis, so this tall label never allocates a huge square canvas.
+   */
+  @Test
+  void tallContentKeepsGrowingUntilItFitsCompletely() throws Exception {
+    BufferedImage img = decode(render("^XA^FO10,10^GB20,6000,20^FS^XZ", auto().build()));
     int[] ink = Ink.bounds(img);
 
     assertNotNull(ink);
-    assertTrue(ink[2] < img.getWidth() - 1, "Ink runs into the right edge — content was clipped");
-    assertTrue(ink[3] < img.getHeight() - 1, "Ink runs into the bottom edge — content was clipped");
-    assertTrue(ink[2] - ink[0] > 1000, "Expected a wide text run, got " + (ink[2] - ink[0]));
+    assertEquals(6000, ink[3] - ink[1] + 1, "Tall box must come out whole");
   }
 
   @Test

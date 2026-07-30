@@ -98,7 +98,7 @@ class ZplInternTestdataTest {
         ZplInternTestdataTest.class.getClassLoader().getResource("intern-testdata/" + name + ".zpl") != null,
         "intern-testdata not available (real-world labels are not committed) — skipping");
 
-    byte[] zpl = ZplTestdataTest.loadResource("intern-testdata/" + name + ".zpl");
+    byte[] zpl = TestResources.load("intern-testdata/" + name + ".zpl");
     byte[] png = ZplToImage.render(zpl, opts).png();
 
     assertNotNull(png);
@@ -106,6 +106,9 @@ class ZplInternTestdataTest {
 
     BufferedImage img = ImageIO.read(new ByteArrayInputStream(png));
     assertNotNull(img, "Output must be a decodable PNG");
+    // A parser regression that drops every element would still produce a decodable PNG;
+    // a blank label is never the intended output of these real-world formats.
+    assertNotNull(Ink.bounds(img), "Rendered label must not be blank");
 
     write(name + ".png", png);
     return img;

@@ -119,6 +119,51 @@ class CommandParameterTest {
         "Omitted width and height must fall back to the thickness");
   }
 
+  /** ^BQ and ^BO magnification defaults to the print resolution: 2 at 8 dpmm (p. 128). */
+  @Test
+  void magnificationDefaultsToThePrintResolution() throws Exception {
+    assertSameRendering(
+        "^XA^FO50,50^BQN,2,2^FDQA,HELLO WORLD^FS^XZ",
+        "^XA^FO50,50^BQN,2^FDQA,HELLO WORLD^FS^XZ",
+        "^BQ without magnification must default to 2 at 8 dpmm");
+    assertDifferentRendering(
+        "^XA^FO50,50^BQN,2^FDQA,HELLO WORLD^FS^XZ",
+        "^XA^FO50,50^BQN,2,1^FDQA,HELLO WORLD^FS^XZ",
+        "Magnification 1 must render smaller than the default");
+
+    assertSameRendering(
+        "^XA^FO50,50^BON,2,,23^FD1234567890^FS^XZ",
+        "^XA^FO50,50^BON,,,23^FD1234567890^FS^XZ",
+        "^BO without magnification must default to 2 at 8 dpmm");
+  }
+
+  /**
+   * ^BC parameter e (UCC check digit) does not alter the symbol: Labelary renders Y and N
+   * identically, and the goldens of real labels that set Y (amazon, dbs) agree. This pins
+   * the decision to leave the parameter unapplied (guide p. 94 reads differently).
+   */
+  @Test
+  void code128UccCheckDigitParameterLeavesTheSymbolUnchanged() throws Exception {
+    assertSameRendering(
+        "^XA^BY3^FO50,50^BCN,100,Y,N,Y^FD12345678^FS^XZ",
+        "^XA^BY3^FO50,50^BCN,100,Y,N,N^FD12345678^FS^XZ",
+        "^BC e=Y must render like e=N");
+  }
+
+  /**
+   * A truncated PDF417 drops the right row indicator (17 modules) and all but one module
+   * of the stop pattern (17 more), so at module width 2 the symbol is 68 dots narrower
+   * (p. 79-80). Verified against Labelary: 478 to 410 dots for this data.
+   */
+  @Test
+  void pdf417TruncationDropsTheRightRowIndicatorsAndStopPattern() throws Exception {
+    int full = Ink.width(render("^XA^FO50,50^BY2^B7N,10,3,10,,N^FDPDF417 TRUNCATION TEST DATA^FS^XZ"));
+    int truncated = Ink.width(render("^XA^FO50,50^BY2^B7N,10,3,10,,Y^FDPDF417 TRUNCATION TEST DATA^FS^XZ"));
+
+    assertEquals(478, full, "Full symbol width");
+    assertEquals(full - 68, truncated, "Truncation must remove 34 modules at width 2");
+  }
+
   // ---------------------------------------------------------------------------
 
   private static BufferedImage render(String zpl) throws Exception {

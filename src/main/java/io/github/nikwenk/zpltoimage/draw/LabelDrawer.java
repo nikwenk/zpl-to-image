@@ -56,10 +56,10 @@ public final class LabelDrawer {
   /** How far past the last field origin the first autoSize canvas reaches, in dots. */
   private static final int AUTO_SIZE_INITIAL_SLACK = 512;
 
-  /** Each attempt doubles the slack, so four reach 8192 dots past the last origin. */
-  private static final int AUTO_SIZE_MAX_ATTEMPTS = 4;
-
-  /** ZPL coordinates stop at 32000 dots. */
+  /**
+   * ZPL coordinates stop at 32000 dots. Once the canvas is capped here on both axes, a
+   * further doubling paints the identical image, so the growth loop always terminates.
+   */
   private static final int AUTO_SIZE_MAX_DOTS = 32000;
 
   private LabelDrawer() {
@@ -107,23 +107,44 @@ public final class LabelDrawer {
    * canvas grows until a larger one yields the same ink bounds. Since a bigger canvas can
    * only reveal content, equal bounds prove nothing was cut off — whereas "ink stops short
    * of the edge" would not: a gap between two glyphs can land exactly on the boundary.
+   *
+   * <p>Each axis grows independently, anchored at the last observed ink bound. Growing both
+   * in lockstep would square the cost of a label that is merely tall: a 6000-dot column
+   * would end up on a gigabyte-sized square canvas before its height converges.
    */
   private static Rendered drawAutoSized(LabelInfo label, RenderOptions options)
       throws ZplRenderException {
-    int slack = AUTO_SIZE_INITIAL_SLACK;
-    BufferedImage canvas = paintAuto(label, options, slack);
+    BufferedImage canvas = paintAuto(label, options, AUTO_SIZE_INITIAL_SLACK);
     int[] ink = inkBounds(canvas);
 
-    for (int attempt = 1; ink != null && attempt < AUTO_SIZE_MAX_ATTEMPTS; attempt++) {
-      int grownSlack = slack * 2;
-      BufferedImage grown = paintAuto(label, options, grownSlack);
-      int[] grownInk = inkBounds(grown);
-      if (Arrays.equals(ink, grownInk)) {
-        break;
+    int slackX = AUTO_SIZE_INITIAL_SLACK;
+    int slackY = AUTO_SIZE_INITIAL_SLACK;
+    boolean growX = true;
+    boolean growY = true;
+
+    while (ink != null && (growX || growY)) {
+      if (growX) {
+        slackX *= 2;
       }
+      if (growY) {
+        slackY *= 2;
+      }
+      int width = Math.max(Math.min(ink[2] + 1 + slackX, AUTO_SIZE_MAX_DOTS), canvas.getWidth());
+      int height = Math.max(Math.min(ink[3] + 1 + slackY, AUTO_SIZE_MAX_DOTS), canvas.getHeight());
+      if (width == canvas.getWidth() && height == canvas.getHeight()) {
+        break;   // capped at the coordinate limit: growing further paints the same image
+      }
+
+      BufferedImage grown = paint(label, options, width, height);
+      int[] grownInk = inkBounds(grown);
+
+      // A moved min bound means new content appeared somewhere unexpected, so neither
+      // axis may settle yet. A max bound touching the edge is clipped by definition.
+      boolean revealed = grownInk[0] != ink[0] || grownInk[1] != ink[1];
+      growX = revealed || grownInk[2] != ink[2] || grownInk[2] >= width - 1;
+      growY = revealed || grownInk[3] != ink[3] || grownInk[3] >= height - 1;
       canvas = grown;
       ink = grownInk;
-      slack = grownSlack;
     }
 
     // A label whose elements all draw nothing still has to produce an image.
@@ -276,9 +297,9 @@ public final class LabelDrawer {
       case Barcode39 bc -> BarcodeRenderer.drawCode39(g, bc);
       case Barcode2of5 bc -> BarcodeRenderer.draw2of5(g, bc);
       case BarcodePdf417 bc -> BarcodeRenderer.drawPdf417(g, bc);
-      case BarcodeAztec bc -> BarcodeRenderer.drawAztec(g, bc);
+      case BarcodeAztec bc -> BarcodeRenderer.drawAztec(g, bc, dpmm);
       case BarcodeDatamatrix bc -> BarcodeRenderer.drawDatamatrix(g, bc);
-      case BarcodeQr bc -> BarcodeRenderer.drawQr(g, bc);
+      case BarcodeQr bc -> BarcodeRenderer.drawQr(g, bc, dpmm);
 
       case BarcodeMaxicode bc -> MaxicodeRenderer.draw(g, bc, dpmm);
     }

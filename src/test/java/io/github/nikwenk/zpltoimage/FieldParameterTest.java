@@ -47,6 +47,13 @@ class FieldParameterTest {
     assertEquals(plain, Ink.width(render(field("^FPH", "GERMANY"))), "Gap defaults to 0");
   }
 
+  /** The gap is documented as 0 to 9999; a negative value must not pull glyphs together. */
+  @Test
+  void negativeGapIsClampedToZero() throws Exception {
+    assertEquals(Ink.width(render(field("", "GERMANY"))),
+        Ink.width(render(field("^FPH,-5", "GERMANY"))));
+  }
+
   @Test
   void characterGapEndsAtTheFieldSeparator() throws Exception {
     // Only the first field carries ^FP; the second must keep its normal spacing.

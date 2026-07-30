@@ -44,10 +44,12 @@ final class FieldCommands {
 
     // ^FP — Field Parameter. Only the inter-character gap is honoured: the V/R printing
     // directions need the ^FO/^FT justification interactions the guide defers to its
-    // "Field Interactions" appendix, and no observed label uses them.
+    // "Field Interactions" appendix, and no observed label uses them. The gap is defined
+    // as 0 to 9999 (guide p. 202).
     into.add(CommandParser.of("^FP", (command, p) -> {
       String[] parts = split(command, "^FP");
-      p.nextElementCharacterGap = parts.length > 1 ? parseInt(parts[1], 0) : 0;
+      p.nextElementCharacterGap = parts.length > 1
+          ? Math.clamp(parseInt(parts[1], 0), 0, 9999) : 0;
       return null;
     }));
 

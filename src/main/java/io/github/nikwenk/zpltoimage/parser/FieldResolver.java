@@ -38,7 +38,7 @@ public final class FieldResolver {
 
     return switch (field.element()) {
       case BarcodeConfig.Code128 bc -> new Barcode128(field.position(), bc.orientation(),
-          bc.height(), field.moduleWidth(), bc.line(), bc.lineAbove(), bc.checkDigit(),
+          bc.height(), field.moduleWidth(), bc.line(), bc.lineAbove(),
           bc.mode(), field.reversePrint(), data);
 
       case BarcodeConfig.Ean13 bc -> new BarcodeEan13(field.position(), bc.orientation(),
@@ -50,7 +50,7 @@ public final class FieldResolver {
 
       case BarcodeConfig.Code39 bc -> new Barcode39(field.position(), bc.orientation(),
           bc.height(), field.moduleWidth(), field.widthRatio(), bc.line(), bc.lineAbove(),
-          bc.checkDigit(), bc.mod43(), field.reversePrint(), data);
+          bc.mod43(), field.reversePrint(), data);
 
       case BarcodeConfig.Pdf417 bc -> new BarcodePdf417(field.position(), bc.orientation(),
           bc.height(), field.moduleWidth(), bc.securityLevel(), bc.dataColumns(), bc.rows(),
@@ -59,9 +59,7 @@ public final class FieldResolver {
       case BarcodeConfig.Aztec bc -> new BarcodeAztec(field.position(), bc.orientation(),
           bc.magnification(), bc.size(), field.reversePrint(), data);
 
-      case BarcodeConfig.Datamatrix bc -> new BarcodeDatamatrix(field.position(),
-          bc.orientation(), bc.height(), bc.qualityLevel(), bc.columns(), bc.rows(),
-          field.reversePrint(), data);
+      case BarcodeConfig.Datamatrix bc -> toDatamatrix(bc, field, data);
 
       case BarcodeConfig.Qr bc -> new BarcodeQr(field.position(), bc.magnification(),
           field.height(), field.reversePrint(), data);
@@ -87,6 +85,45 @@ public final class FieldResolver {
       // No barcode and no block: a plain text field
       case null, default -> toTextField(data, field, null);
     };
+  }
+
+  /**
+   * Builds the DataMatrix element, applying the ^BX escape scheme to the payload:
+   * {@code <esc>1} stands for FNC1 and a doubled escape for the literal character
+   * (guide p. 145-146). A leading FNC1 turns the symbol into a GS1 DataMatrix; the
+   * remaining ones become GS separators, which is how the encoder expects them.
+   */
+  private static BarcodeDatamatrix toDatamatrix(BarcodeConfig.Datamatrix bc, FieldState field,
+      String data) {
+    boolean gs1 = false;
+    char esc = bc.escapeChar();
+    if (esc != 0) {
+      if (data.length() > 1 && data.charAt(0) == esc && data.charAt(1) == '1') {
+        gs1 = true;
+        data = data.substring(2);
+      }
+      StringBuilder out = new StringBuilder(data.length());
+      for (int i = 0; i < data.length(); i++) {
+        char c = data.charAt(i);
+        if (c == esc && i + 1 < data.length()) {
+          char next = data.charAt(i + 1);
+          if (next == '1') {
+            out.append('\u001D');
+            i++;
+            continue;
+          }
+          if (next == esc) {
+            out.append(esc);
+            i++;
+            continue;
+          }
+        }
+        out.append(c);
+      }
+      data = out.toString();
+    }
+    return new BarcodeDatamatrix(field.position(), bc.orientation(), bc.height(),
+        bc.qualityLevel(), bc.columns(), bc.rows(), gs1, field.reversePrint(), data);
   }
 
   private static TextField toTextField(String text, FieldState field, FieldBlock block) {
@@ -213,7 +250,7 @@ public final class FieldResolver {
       BarcodeConfig.Datamatrix, BarcodeConfig.Qr, BarcodeConfig.Maxicode {
 
     record Code128(FontOrientation orientation, int height, boolean line,
-                   boolean lineAbove, boolean checkDigit, char mode) implements BarcodeConfig {
+                   boolean lineAbove, char mode) implements BarcodeConfig {
     }
 
     record Ean13(FontOrientation orientation, int height, boolean line,
@@ -225,7 +262,7 @@ public final class FieldResolver {
     }
 
     record Code39(FontOrientation orientation, int height, boolean line,
-                  boolean lineAbove, boolean checkDigit, boolean mod43) implements BarcodeConfig {
+                  boolean lineAbove, boolean mod43) implements BarcodeConfig {
     }
 
     record Pdf417(FontOrientation orientation, int height, int securityLevel,
@@ -236,8 +273,9 @@ public final class FieldResolver {
                  int size) implements BarcodeConfig {
     }
 
+    /** @param escapeChar 0 = no escape processing (^BX parameter 7 not set) */
     record Datamatrix(FontOrientation orientation, int height, int qualityLevel,
-                      int columns, int rows) implements BarcodeConfig {
+                      int columns, int rows, char escapeChar) implements BarcodeConfig {
     }
 
     record Qr(int magnification) implements BarcodeConfig {
