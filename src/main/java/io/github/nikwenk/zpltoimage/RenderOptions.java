@@ -9,21 +9,38 @@ package io.github.nikwenk.zpltoimage;
  * @param grayscaleOutput
 Emit 8-bit grayscale preserving anti-aliasing instead of binary monochrome.
 On by default — the smoother edges read better on screen. Set to {@code false}
-for the pure black-and-white output a real printer produces.*/
-public record RenderOptions(double labelWidthMm, double labelHeightMm, int dpmm, int labelIndex, boolean enableInvertedLabels, boolean grayscaleOutput) {
+for the pure black-and-white output a real printer produces.
+ * @param autoSize  Derive the output size from what the label actually draws instead of
+ *   from {@code labelWidthMm}/{@code labelHeightMm}, which are then ignored. The size is
+ *   measured from the rendered pixels, never from ^PW or ^LL — those only state what the
+ *   label author intended, which is not necessarily what the format draws. ^PW also stops
+ *   narrowing the output in this mode. {@code dpmm} is still required: it defines the
+ *   centimetre grid the result is rounded to, and Maxicode sizes itself from it.
+ * @param autoSizeMarginMm  Minimum whitespace kept on every side in {@code autoSize} mode.
+ *   Content plus this margin is rounded up to whole centimetres, so the real margin is
+ *   usually larger — but never smaller.*/
+public record RenderOptions(double labelWidthMm, double labelHeightMm, int dpmm, int labelIndex, boolean enableInvertedLabels, boolean grayscaleOutput, boolean autoSize, double autoSizeMarginMm) {
 
   public static final double DEFAULT_WIDTH_MM = 101.6; // 4 inches
   public static final double DEFAULT_HEIGHT_MM = 203.2; // 8 inches
   public static final int DEFAULT_DPMM = 8; // 203 dpi
 
+  /** Enough to keep content clear of the edge without dominating a small label. */
+  public static final double DEFAULT_AUTO_SIZE_MARGIN_MM = 2;
+
   private static final double MM_PER_INCH = 25.4;
 
   public RenderOptions {
+    // The dimensions are validated even in autoSize mode, where they are unused: they keep
+    // their defaults there, and a caller that sets both flags still gets told about a bad one.
     if (labelWidthMm <= 0 || labelHeightMm <= 0) {
       throw new IllegalArgumentException("Label dimensions must be positive");
     }
     if (dpmm <= 0) {
       throw new IllegalArgumentException("dpmm must be positive");
+    }
+    if (autoSizeMarginMm < 0) {
+      throw new IllegalArgumentException("autoSize margin must not be negative");
     }
   }
 
@@ -42,6 +59,8 @@ public record RenderOptions(double labelWidthMm, double labelHeightMm, int dpmm,
     private int index = 0;
     private boolean enableInverted = false;
     private boolean grayscale = true;
+    private boolean autoSize = false;
+    private double autoSizeMarginMm = DEFAULT_AUTO_SIZE_MARGIN_MM;
 
     public Builder widthMm(double v) {
       widthMm = v;
@@ -107,8 +126,24 @@ public record RenderOptions(double labelWidthMm, double labelHeightMm, int dpmm,
       return this;
     }
 
+    /**
+     * Sizes the output from the rendered content instead of from the configured
+     * dimensions, which are then ignored. See {@link RenderOptions#autoSize()}.
+     */
+    public Builder autoSize(boolean v) {
+      autoSize = v;
+      return this;
+    }
+
+    /** Minimum whitespace on every side in {@link #autoSize} mode. */
+    public Builder autoSizeMarginMm(double v) {
+      autoSizeMarginMm = v;
+      return this;
+    }
+
     public RenderOptions build() {
-      return new RenderOptions(widthMm, heightMm, dpmm, index, enableInverted, grayscale);
+      return new RenderOptions(widthMm, heightMm, dpmm, index, enableInverted, grayscale,
+          autoSize, autoSizeMarginMm);
     }
   }
 }

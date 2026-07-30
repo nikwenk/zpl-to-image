@@ -6,10 +6,9 @@ import io.github.nikwenk.zpltoimage.model.LabelPosition;
 
 /**
  * Snapshot of the printer state at the time ^FS is encountered.
- * Equivalent to Go's FieldInfo struct.
  * @param element  barcode config or FieldBlock, null = text field
  */
-public record FieldState(boolean reversePrint, Object element, FontInfo font, LabelPosition position, FieldAlignment alignment, int moduleWidth, double widthRatio, int height, int currentCharset) {
+public record FieldState(boolean reversePrint, Object element, FontInfo font, LabelPosition position, FieldAlignment alignment, int moduleWidth, double widthRatio, int height, int currentCharset, int characterGap) {
 
   public static FieldState from(VirtualPrinter p) {
     return new FieldState(
@@ -21,7 +20,8 @@ public record FieldState(boolean reversePrint, Object element, FontInfo font, La
         p.defaultBarcodeDimensions.moduleWidth(),
         p.defaultBarcodeDimensions.widthRatio(),
         p.defaultBarcodeDimensions.height(),
-        p.currentCharset
+        p.currentCharset,
+        p.nextElementCharacterGap
     );
   }
 }

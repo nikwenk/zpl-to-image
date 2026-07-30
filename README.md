@@ -38,6 +38,7 @@ RenderResult result = ZplToImage.render(zpl, RenderOptions.builder()
 
 byte[] png = result.png();
 int labels = result.labelCount(); // total labels in the ZPL source
+int width = result.widthDots();   // rendered size, one pixel per printer dot
 ```
 
 Dimensions can be given in millimetres (`widthMm`/`heightMm`), centimetres
@@ -49,6 +50,15 @@ Further options: `labelIndex` (with multiple `^XA…^XZ` blocks — pick any ind
 in `0..labelCount-1`), `enableInvertedLabels` (`^POI`), `grayscaleOutput` (on by
 default; `false` yields pure black and white like a real printer).
 
+`autoSize` ignores the configured dimensions and measures the output from what the
+label actually draws — from the rendered pixels, not from `^PW`/`^LL`. Content plus
+`autoSizeMarginMm` (default 2 mm on every side) is rounded up to whole centimetres.
+
+```java
+RenderResult r = ZplToImage.render(zpl, RenderOptions.builder().autoSize(true).build());
+double mm = r.widthMm(); // measured label width, e.g. 70.0
+```
+
 **Input is a `byte[]`, not a `String`.** ZPL is byte-oriented: `^CI` determines
 which code page the `^FD` payload is read in. The `String` overload only works for
 UTF-8 content (`^CI28`).
@@ -56,8 +66,9 @@ UTF-8 content (`^CI28`).
 ## Supported commands
 
 ```
-^A  ^B2 ^B3 ^B7 ^BC ^BD ^BE ^BO ^BQ ^BX ^BY ^CF ^CI ^CW ^DF ^FB ^FD ^FH ^FN ^FO
-^FR ^FS ^FT ^FV ^FW ^GB ^GC ^GD ^GF ^GS ^IL ^LH ^LR ^PO ^PW ^XA ^XF ^XG ^XZ ~DG ~DU
+^A  ^B0 ^B2 ^B3 ^B7 ^BC ^BD ^BE ^BO ^BQ ^BX ^BY ^CC ^CF ^CI ^CT ^CW ^DF ^FB ^FD
+^FH ^FN ^FO ^FP ^FR ^FS ^FT ^FV ^FW ^GB ^GC ^GD ^GE ^GF ^GS ^IL ^LH ^LR ^PO ^PW
+^XA ^XF ^XG ^XZ ~CC ~CT ~DG ~DU
 ```
 
 Barcodes: Code 128 (modes N/A/D/U), Code 39, Interleaved 2 of 5, EAN-13, QR,

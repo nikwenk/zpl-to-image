@@ -25,7 +25,10 @@ public final class ZplTokenizer {
       String command = buf.toString();
 
       boolean isCt = false, isCc = false;
-      if (buf.length() == 4) {
+      // Only an actual command may redefine a prefix. Without the leading-prefix check, a
+      // preamble that merely reads like "?CC?" would redefine the caret, after which nothing
+      // splits the stream any more and the whole label parses as one unknown token.
+      if (buf.length() == 4 && (command.charAt(0) == caret || command.charAt(0) == tilde)) {
         String up = command.toUpperCase();
         isCt = up.indexOf("CT") == 1;
         isCc = up.indexOf("CC") == 1;

@@ -14,6 +14,11 @@ import io.github.nikwenk.zpltoimage.parser.ZplParser;
  * RenderResult result = ZplToImage.render(zplBytes, RenderOptions.defaults());
  * byte[] png = result.png();
  * int pages = result.labelCount(); // render other pages via RenderOptions.labelIndex
+ *
+ * // Or let the label decide its own size, measured from what it draws:
+ * RenderResult fitted = ZplToImage.render(zplBytes,
+ *     RenderOptions.builder().autoSize(true).build());
+ * double widthMm = fitted.widthMm(); // whole centimetres
  * }</pre>
  *
  * <p>ZPL is a byte-oriented format: ^CI selects the code page that ^FD payloads are
@@ -53,7 +58,9 @@ public final class ZplToImage {
           "Label index " + idx + " out of range (got " + labels.size() + " label(s))");
     }
 
-    return new RenderResult(LabelDrawer.drawAsPng(labels.get(idx), options), labels.size());
+    LabelDrawer.Rendered rendered = LabelDrawer.drawAsPng(labels.get(idx), options);
+    return new RenderResult(rendered.png(), labels.size(),
+        rendered.widthDots(), rendered.heightDots(), options.dpmm());
   }
 
   /**

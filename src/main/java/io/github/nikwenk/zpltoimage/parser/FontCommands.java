@@ -125,7 +125,7 @@ final class FontCommands {
     // ^GS — Graphic Symbol: selects the ZPL symbol font for the next field
     into.add(CommandParser.of("^GS", (command, p) -> {
       String[] parts = split(command, "^GS");
-      FontOrientation orient = parseOrientation(parts);
+      FontOrientation orient = parseOrientation(parts, p.defaultOrientation);
       double height = parts.length > 1 ? parseDouble(parts[1], 24) : 24;
       double width = parts.length > 2 ? parseDouble(parts[2], 24) : 24;
       p.nextFont = new FontInfo("GS", width, height, orient);

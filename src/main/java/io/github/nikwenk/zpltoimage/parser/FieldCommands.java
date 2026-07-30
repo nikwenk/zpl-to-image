@@ -42,6 +42,15 @@ final class FieldCommands {
       return null;
     }));
 
+    // ^FP — Field Parameter. Only the inter-character gap is honoured: the V/R printing
+    // directions need the ^FO/^FT justification interactions the guide defers to its
+    // "Field Interactions" appendix, and no observed label uses them.
+    into.add(CommandParser.of("^FP", (command, p) -> {
+      String[] parts = split(command, "^FP");
+      p.nextElementCharacterGap = parts.length > 1 ? parseInt(parts[1], 0) : 0;
+      return null;
+    }));
+
     // ^FR — Field Reverse Print
     into.add(CommandParser.of("^FR", (command, p) -> {
       p.nextElementFieldReverse = true;

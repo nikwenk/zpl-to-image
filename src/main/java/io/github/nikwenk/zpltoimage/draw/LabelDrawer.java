@@ -24,9 +24,11 @@ import io.github.nikwenk.zpltoimage.model.BarcodeQr;
 import io.github.nikwenk.zpltoimage.model.GraphicBox;
 import io.github.nikwenk.zpltoimage.model.GraphicCircle;
 import io.github.nikwenk.zpltoimage.model.GraphicDiagonalLine;
+import io.github.nikwenk.zpltoimage.model.GraphicEllipse;
 import io.github.nikwenk.zpltoimage.model.GraphicField;
 import io.github.nikwenk.zpltoimage.model.LabelElement;
 import io.github.nikwenk.zpltoimage.model.LabelInfo;
+import io.github.nikwenk.zpltoimage.model.LabelPosition;
 import io.github.nikwenk.zpltoimage.model.TextField;
 
 /**
@@ -48,15 +50,172 @@ public final class LabelDrawer {
   /** Grey level splitting black from white when producing monochrome output. */
   private static final int MONOCHROME_THRESHOLD = 128;
 
+  /** Grey level below which a pixel counts as content when measuring in autoSize mode. */
+  private static final int INK_THRESHOLD = 250;
+
+  /** How far past the last field origin the first autoSize canvas reaches, in dots. */
+  private static final int AUTO_SIZE_INITIAL_SLACK = 512;
+
+  /** Each attempt doubles the slack, so four reach 8192 dots past the last origin. */
+  private static final int AUTO_SIZE_MAX_ATTEMPTS = 4;
+
+  /** ZPL coordinates stop at 32000 dots. */
+  private static final int AUTO_SIZE_MAX_DOTS = 32000;
+
   private LabelDrawer() {
   }
 
-  public static byte[] drawAsPng(LabelInfo label, RenderOptions options) throws ZplRenderException {
+  /** Rendered label: the encoded image plus the size it ended up with. */
+  public record Rendered(byte[] png, int widthDots, int heightDots) {
+  }
+
+  public static Rendered drawAsPng(LabelInfo label, RenderOptions options) throws ZplRenderException {
+    if (options.autoSize()) {
+      return drawAutoSized(label, options);
+    }
+
     int labelWidth = (int) Math.ceil(options.labelWidthMm() * options.dpmm());
     int imageHeight = (int) Math.ceil(options.labelHeightMm() * options.dpmm());
     // ^PW narrows the printable area; the label itself keeps its configured width.
     int imageWidth = label.printWidth() > 0 ? Math.min(labelWidth, label.printWidth()) : labelWidth;
 
+    BufferedImage canvas = paint(label, options, imageWidth, imageHeight);
+
+    if (imageWidth != labelWidth) {
+      BufferedImage full = newCanvas(labelWidth, imageHeight, true);
+      Graphics2D g = full.createGraphics();
+      try {
+        g.drawImage(canvas, (labelWidth - imageWidth) / 2, 0, null);
+      } finally {
+        g.dispose();
+      }
+      canvas = full;
+    }
+    if (options.enableInvertedLabels() && label.inverted()) {
+      canvas = invert(canvas);
+    }
+
+    return new Rendered(encode(canvas, options.grayscaleOutput()), labelWidth, imageHeight);
+  }
+
+  /**
+   * Sizes the output from what the label actually draws. Rendering onto an oversized canvas
+   * and cropping is pixel-identical to rendering at the final size, so no measuring pass is
+   * needed.
+   *
+   * <p>Field origins only bound where an element starts, not how far it reaches, so the
+   * canvas grows until a larger one yields the same ink bounds. Since a bigger canvas can
+   * only reveal content, equal bounds prove nothing was cut off — whereas "ink stops short
+   * of the edge" would not: a gap between two glyphs can land exactly on the boundary.
+   */
+  private static Rendered drawAutoSized(LabelInfo label, RenderOptions options)
+      throws ZplRenderException {
+    int slack = AUTO_SIZE_INITIAL_SLACK;
+    BufferedImage canvas = paintAuto(label, options, slack);
+    int[] ink = inkBounds(canvas);
+
+    for (int attempt = 1; ink != null && attempt < AUTO_SIZE_MAX_ATTEMPTS; attempt++) {
+      int grownSlack = slack * 2;
+      BufferedImage grown = paintAuto(label, options, grownSlack);
+      int[] grownInk = inkBounds(grown);
+      if (Arrays.equals(ink, grownInk)) {
+        break;
+      }
+      canvas = grown;
+      ink = grownInk;
+      slack = grownSlack;
+    }
+
+    // A label whose elements all draw nothing still has to produce an image.
+    int centimetre = 10 * options.dpmm();
+    if (ink == null) {
+      BufferedImage blank = newCanvas(centimetre, centimetre, true);
+      return new Rendered(encode(blank, options.grayscaleOutput()), centimetre, centimetre);
+    }
+
+    int margin = (int) Math.ceil(options.autoSizeMarginMm() * options.dpmm());
+    int inkWidth = ink[2] - ink[0] + 1;
+    int inkHeight = ink[3] - ink[1] + 1;
+
+    // Content plus margin rounded up to whole centimetres, so the margin can only grow.
+    int finalWidth = roundUpTo(inkWidth + 2 * margin, centimetre);
+    int finalHeight = roundUpTo(inkHeight + 2 * margin, centimetre);
+
+    BufferedImage out = newCanvas(finalWidth, finalHeight, true);
+    Graphics2D g = out.createGraphics();
+    try {
+      g.drawImage(canvas.getSubimage(ink[0], ink[1], inkWidth, inkHeight),
+          (finalWidth - inkWidth) / 2, (finalHeight - inkHeight) / 2, null);
+    } finally {
+      g.dispose();
+    }
+
+    // ^PO is a rigid 180° turn, so inverting the finished crop matches inverting the label
+    // and cropping afterwards — and it keeps the ink bounds above independent of canvas size.
+    if (options.enableInvertedLabels() && label.inverted()) {
+      out = invert(out);
+    }
+
+    return new Rendered(encode(out, options.grayscaleOutput()), finalWidth, finalHeight);
+  }
+
+  /** Rasterises the label onto a canvas reaching {@code slack} dots past the last origin. */
+  private static BufferedImage paintAuto(LabelInfo label, RenderOptions options, int slack) {
+    int maxX = 0;
+    int maxY = 0;
+    for (LabelElement element : label.elements()) {
+      LabelPosition p = element.position();
+      maxX = Math.max(maxX, p.x());
+      maxY = Math.max(maxY, p.y());
+    }
+    return paint(label, options,
+        Math.min(maxX + slack, AUTO_SIZE_MAX_DOTS),
+        Math.min(maxY + slack, AUTO_SIZE_MAX_DOTS));
+  }
+
+  /** Bounding box {minX, minY, maxX, maxY} of everything darker than the white background. */
+  private static int[] inkBounds(BufferedImage img) {
+    int[] px = pixels(img);
+    int w = img.getWidth();
+    int minX = Integer.MAX_VALUE;
+    int minY = Integer.MAX_VALUE;
+    int maxX = -1;
+    int maxY = -1;
+
+    for (int i = 0; i < px.length; i++) {
+      if ((px[i] & 0xFF) >= INK_THRESHOLD) {
+        continue;
+      }
+      int x = i % w;
+      int y = i / w;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+    return maxX < 0 ? null : new int[] { minX, minY, maxX, maxY };
+  }
+
+  private static BufferedImage invert(BufferedImage canvas) {
+    BufferedImage out = newCanvas(canvas.getWidth(), canvas.getHeight(), true);
+    Graphics2D g = out.createGraphics();
+    try {
+      g.translate(canvas.getWidth(), canvas.getHeight());
+      g.scale(-1, -1);
+      g.drawImage(canvas, 0, 0, null);
+    } finally {
+      g.dispose();
+    }
+    return out;
+  }
+
+  private static int roundUpTo(int value, int step) {
+    return (value + step - 1) / step * step;
+  }
+
+  /** Rasterises every element onto a fresh canvas of the given size. */
+  private static BufferedImage paint(LabelInfo label, RenderOptions options,
+      int imageWidth, int imageHeight) {
     BufferedImage canvas = newCanvas(imageWidth, imageHeight, true);
     BufferedImage reverseBuffer = null;
     DrawerState state = new DrawerState();
@@ -80,6 +239,10 @@ public final class LabelDrawer {
       try {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        // ZPL coordinates name exact dot positions, so strokes must land where they are put
+        // instead of being nudged onto pixel centres.
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         drawElement(g, element, state, options.dpmm());
       } finally {
         g.dispose();
@@ -90,23 +253,7 @@ public final class LabelDrawer {
       }
     }
 
-    boolean invert = options.enableInvertedLabels() && label.inverted();
-    if (imageWidth != labelWidth || invert) {
-      BufferedImage full = newCanvas(labelWidth, imageHeight, true);
-      Graphics2D g = full.createGraphics();
-      try {
-        if (invert) {
-          g.translate(labelWidth, imageHeight);
-          g.scale(-1, -1);
-        }
-        g.drawImage(canvas, (labelWidth - imageWidth) / 2, 0, null);
-      } finally {
-        g.dispose();
-      }
-      canvas = full;
-    }
-
-    return encode(canvas, options.grayscaleOutput());
+    return canvas;
   }
 
   /**
@@ -121,6 +268,7 @@ public final class LabelDrawer {
       case TextField tf -> TextRenderer.draw(g, tf, state);
       case GraphicBox gb -> ShapeRenderer.drawBox(g, gb);
       case GraphicCircle gc -> ShapeRenderer.drawCircle(g, gc);
+      case GraphicEllipse ge -> ShapeRenderer.drawEllipse(g, ge);
       case GraphicDiagonalLine d -> ShapeRenderer.drawDiagonalLine(g, d);
       case GraphicField gf -> ShapeRenderer.drawField(g, gf);
       case Barcode128 bc -> BarcodeRenderer.drawCode128(g, bc);

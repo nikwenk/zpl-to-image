@@ -10,9 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Guards the interpretation line placement of 1D barcodes, where this library deliberately
- * deviates from zebrash. The golden images in {@link ZplTestdataTest} cannot cover it — they were
- * rasterised by zebrash and carry its placement.
+ * Guards the interpretation line placement of 1D barcodes. The golden images in
+ * {@link ZplTestdataTest} were rasterised with the earlier placement, so they cannot catch a
+ * regression here.
  */
 class BarcodeLineAboveTest {
 
@@ -32,8 +32,8 @@ class BarcodeLineAboveTest {
     // The reference band reaches far above its bars on purpose: a line placed too high has to be
     // counted there, otherwise it goes missing in both renderings and the comparison passes on
     // clipped output.
-    int nearTop = inkInBand(render(NEAR_TOP), 0, 32);
-    int lowerDown = inkInBand(render(LOWER_DOWN), 168, 232);
+    int nearTop = Ink.countInRows(render(NEAR_TOP), 0, 32);
+    int lowerDown = Ink.countInRows(render(LOWER_DOWN), 168, 232);
 
     assertTrue(lowerDown > 0, "Reference rendering must contain an interpretation line");
     assertEquals(lowerDown, nearTop,
@@ -44,16 +44,4 @@ class BarcodeLineAboveTest {
     return ImageIO.read(new ByteArrayInputStream(ZplToImage.render(zpl, OPTIONS).png()));
   }
 
-  /** Black pixels in rows {@code [fromY, toY)} of a monochrome rendering. */
-  private static int inkInBand(BufferedImage img, int fromY, int toY) {
-    int ink = 0;
-    for (int y = fromY; y < toY; y++) {
-      for (int x = 0; x < img.getWidth(); x++) {
-        if ((img.getRGB(x, y) & 0xFF) < 128) {
-          ink++;
-        }
-      }
-    }
-    return ink;
-  }
 }

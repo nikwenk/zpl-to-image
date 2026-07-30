@@ -100,9 +100,9 @@ final class BarcodeRenderer {
     g.setColor(Color.BLACK);
 
     float textWidth = new TextLayout(text, textFont, g.getFontRenderContext()).getAdvance();
-    // Above the code the baseline only has to clear the descenders. zebrash uses y - fontSize/2,
-    // which leaves half a font size of dead space above the bars and pushes the glyph tops off
-    // the label whenever the field origin sits less than ~1.25 font sizes from the top edge.
+    // Above the code the baseline only has to clear the descenders. A larger gap such as half
+    // a font size leaves dead space above the bars and pushes the glyph tops off the label
+    // whenever the field origin sits less than ~1.25 font sizes from the top edge.
     float textY = lineAbove ? y - g.getFontMetrics().getDescent() : y + height + fontSize;
 
     g.drawString(text, x + width / 2f - textWidth / 2f, textY);

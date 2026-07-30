@@ -14,6 +14,7 @@ import io.github.nikwenk.zpltoimage.model.FontOrientation;
 import io.github.nikwenk.zpltoimage.model.GraphicBox;
 import io.github.nikwenk.zpltoimage.model.GraphicCircle;
 import io.github.nikwenk.zpltoimage.model.GraphicDiagonalLine;
+import io.github.nikwenk.zpltoimage.model.GraphicEllipse;
 import io.github.nikwenk.zpltoimage.model.LabelElement;
 import io.github.nikwenk.zpltoimage.model.LineColor;
 import io.github.nikwenk.zpltoimage.model.TextField;
@@ -74,6 +75,9 @@ public final class FieldResolver {
       case ShapeConfig.Circle s -> new GraphicCircle(field.position(), s.diameter(),
           s.borderThickness(), s.lineColor(), field.reversePrint());
 
+      case ShapeConfig.Ellipse s -> new GraphicEllipse(field.position(), s.width(),
+          s.height(), s.borderThickness(), s.lineColor(), field.reversePrint());
+
       case ShapeConfig.DiagonalLine s -> new GraphicDiagonalLine(field.position(),
           s.width(), s.height(), s.borderThickness(), s.lineColor(), s.orientation(),
           field.reversePrint());
@@ -86,6 +90,13 @@ public final class FieldResolver {
   }
 
   private static TextField toTextField(String text, FieldState field, FieldBlock block) {
+    // A field with nothing to print produces no element. This is mostly ^FX, whose trailing
+    // ^FS commits the comment as an empty field, but a bare ^FD^FS lands here too. An empty
+    // ^FB block draws nothing either, so it is dropped alongside.
+    if (text.isEmpty()) {
+      return null;
+    }
+
     // ^GS renders a symbol glyph, so only the selecting character is kept
     if ("GS".equals(field.font().name())) {
       String symbol = toGraphicSymbolText(text);
@@ -93,11 +104,10 @@ public final class FieldResolver {
         return null;
       }
       return new TextField(field.font().withAdjustedSizes(), field.position(),
-          field.alignment(), symbol, null, field.reversePrint());
+          field.alignment(), symbol, null, field.reversePrint(), field.characterGap());
     }
 
-    // \& is ZPL line break
-    text = text.replace("\\&", "\n");
+    text = expandEscapes(text);
     // Payload bytes are still in the printer's code page until ^CI is applied
     text = Encodings.toUnicodeText(text, field.currentCharset());
 
@@ -107,8 +117,45 @@ public final class FieldResolver {
         field.alignment(),
         text,
         block,
-        field.reversePrint()
+        field.reversePrint(),
+        field.characterGap()
     );
+  }
+
+  /**
+   * Expands the escape scheme ZPL defines for field data: {@code \&} is a carriage
+   * return/line feed and {@code \\} a literal backslash (guide p. 82 and p. 187). Runs
+   * before the ^CI conversion, so a surviving backslash still goes through the code page's
+   * substitution table — only ^CI13 and above actually print one.
+   *
+   * <p>The soft-hyphen escape (backslash plus an alphanumeric) is deliberately left alone:
+   * the guide documents it under ^FB but then states that ^FB does not support soft hyphens
+   * as line breakpoints, and consuming the sequence would silently swallow data.
+   */
+  private static String expandEscapes(String text) {
+    if (text.indexOf('\\') < 0) {
+      return text;
+    }
+
+    StringBuilder out = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c == '\\' && i + 1 < text.length()) {
+        char next = text.charAt(i + 1);
+        if (next == '&') {
+          out.append('\n');
+          i++;
+          continue;
+        }
+        if (next == '\\') {
+          out.append('\\');
+          i++;
+          continue;
+        }
+      }
+      out.append(c);
+    }
+    return out.toString();
   }
 
   /** Keeps leading spaces and the first A-E symbol selector, discarding the rest. */
@@ -136,13 +183,18 @@ public final class FieldResolver {
   // is read would bind it to whatever position happened to be current at that moment.
 
   public sealed interface ShapeConfig
-      permits ShapeConfig.Box, ShapeConfig.Circle, ShapeConfig.DiagonalLine {
+      permits ShapeConfig.Box, ShapeConfig.Circle, ShapeConfig.DiagonalLine,
+              ShapeConfig.Ellipse {
 
     record Box(int width, int height, int borderThickness, LineColor lineColor,
                int cornerRounding) implements ShapeConfig {
     }
 
     record Circle(int diameter, int borderThickness, LineColor lineColor)
+        implements ShapeConfig {
+    }
+
+    record Ellipse(int width, int height, int borderThickness, LineColor lineColor)
         implements ShapeConfig {
     }
 
@@ -165,7 +217,7 @@ public final class FieldResolver {
     }
 
     record Ean13(FontOrientation orientation, int height, boolean line,
-                 boolean lineAbove, boolean checkDigit) implements BarcodeConfig {
+                 boolean lineAbove) implements BarcodeConfig {
     }
 
     record TwoOf5(FontOrientation orientation, int height, boolean line,
