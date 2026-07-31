@@ -48,6 +48,18 @@ final class GraphicCommands {
       return null;
     }));
 
+    // ^GE — Graphic Ellipse. Width and height fall back to the border thickness, so a bare
+    // ^GE still describes a shape rather than collapsing to nothing.
+    into.add(CommandParser.of("^GE", (command, p) -> {
+      String[] parts = split(command, "^GE");
+      int border = parts.length > 2 ? parsePositiveInt(parts[2], 1) : 1;
+      int width = parts.length > 0 ? parsePositiveInt(parts[0], border) : border;
+      int height = parts.length > 1 ? parsePositiveInt(parts[1], border) : border;
+      p.nextElementFieldElement = new ShapeConfig.Ellipse(
+          width, height, border, lineColor(parts, 3));
+      return null;
+    }));
+
     // ^GD — Graphic Diagonal Line
     into.add(CommandParser.of("^GD", (command, p) -> {
       String[] parts = split(command, "^GD");
@@ -56,6 +68,11 @@ final class GraphicCommands {
       int border = parts.length > 2 ? parsePositiveInt(parts[2], 1) : 1;
       char orient = parts.length > 4 && !parts[4].isEmpty()
           ? Character.toUpperCase(parts[4].charAt(0)) : 'R';
+      // The guide spells the orientations "R (or /)" and "L (or \)"; only the letters
+      // reached the renderer, so a backslash silently produced a right-leaning line.
+      if (orient == '\\') {
+        orient = 'L';
+      }
       p.nextElementFieldElement = new ShapeConfig.DiagonalLine(
           width, height, border, lineColor(parts, 3), orient);
       return null;

@@ -85,14 +85,13 @@ final class CommandArgs {
         : def;
   }
 
-  static FontOrientation parseOrientation(String s) {
-    if (s == null || s.isEmpty()) {
-      return FontOrientation.N;
-    }
-    return FontOrientation.fromChar(s.charAt(0));
-  }
-
-  static FontOrientation parseOrientation(String[] parts) {
-    return parseOrientation(parts.length > 0 ? parts[0] : "");
+  /**
+   * Reads a command's orientation argument. An omitted one falls back to the ^FW default
+   * rather than to N: "^FW affects only the orientation in commands where the rotation
+   * parameter has not been specifically set" (ZPL II Programming Guide, p. 208).
+   */
+  static FontOrientation parseOrientation(String[] parts, FontOrientation fieldWriteDefault) {
+    String s = parts.length > 0 ? parts[0] : "";
+    return s.isEmpty() ? fieldWriteDefault : FontOrientation.fromChar(s.charAt(0));
   }
 }

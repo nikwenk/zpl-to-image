@@ -34,6 +34,8 @@ public final class VirtualPrinter {
   // -1 = normal field; >= 0 = template field number
   public int nextElementFieldNumber = -1;
   public boolean nextElementFieldReverse = false;
+  /** Additional inter-character gap in dots, set by ^FP for the current field. */
+  public int nextElementCharacterGap = 0;
 
   public BarcodeDimensions defaultBarcodeDimensions = BarcodeDimensions.DEFAULT;
   public int currentCharset = 0;
@@ -74,6 +76,7 @@ public final class VirtualPrinter {
     nextElementAlignment = null;
     nextFont = null;
     nextElementFieldReverse = false;
+    nextElementCharacterGap = 0;
     nextHexEscapeChar = 0;
   }
 

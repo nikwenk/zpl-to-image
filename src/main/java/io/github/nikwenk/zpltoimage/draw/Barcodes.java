@@ -118,11 +118,24 @@ final class Barcodes {
       "nwnwnnnwn", "nwnnnwnwn", "nnnwnwnwn", "nwnnwnwnn"
   };
 
-  static boolean[] code39(String data, double widthRatio) {
+  /** Mod-43 check character over the payload (^B3 parameter e, guide p. 70-71). */
+  static char code39CheckChar(String data) {
+    int sum = 0;
+    for (char c : data.toUpperCase().toCharArray()) {
+      int idx = CODE39_CHARS.indexOf(c);
+      if (idx >= 0 && idx < 43) {  // '*' is the delimiter, not a data value
+        sum += idx;
+      }
+    }
+    return CODE39_CHARS.charAt(sum % 43);
+  }
+
+  static boolean[] code39(String data, double widthRatio, boolean mod43) {
     int wide = wideModules(widthRatio);
     StringBuilder bits = new StringBuilder();
 
-    String content = "*" + data.toUpperCase() + "*";
+    String content = "*" + data.toUpperCase()
+        + (mod43 ? String.valueOf(code39CheckChar(data)) : "") + "*";
     for (int i = 0; i < content.length(); i++) {
       int idx = CODE39_CHARS.indexOf(content.charAt(i));
       if (idx < 0) {
@@ -247,11 +260,17 @@ final class Barcodes {
   // of encode() — pads the output bitmap instead of forcing the symbol size, which is
   // what ^BX columns/rows require.
   @SuppressWarnings("deprecation")
-  static BitMatrix dataMatrix(String data, int columns, int rows) {
+  static BitMatrix dataMatrix(String data, int columns, int rows, boolean gs1) {
     try {
       Map<EncodeHintType, Object> hints = marginHint();
       hints.put(EncodeHintType.DATA_MATRIX_SHAPE, SymbolShapeHint.FORCE_SQUARE);
-      if (columns > 0 && rows > 0) {
+      if (gs1) {
+        // GS1 needs FNC1 codewords, which only the minimal-encoder path supports: it
+        // puts FNC1 first and encodes every GS byte in the payload as FNC1. That path
+        // ignores MIN_SIZE, so explicit ^BX columns/rows cannot be combined with it.
+        hints.put(EncodeHintType.GS1_FORMAT, Boolean.TRUE);
+        hints.put(EncodeHintType.DATA_MATRIX_COMPACT, Boolean.TRUE);
+      } else if (columns > 0 && rows > 0) {
         hints.put(EncodeHintType.MIN_SIZE, new com.google.zxing.Dimension(columns, rows));
       }
       return new DataMatrixWriter().encode(data, BarcodeFormat.DATA_MATRIX, 0, 0, hints);
@@ -266,9 +285,11 @@ final class Barcodes {
    * <p>PDF417Writer is deliberately bypassed: it bakes in a 1:4 row aspect ratio, which
    * would compound with the ^B7 row height applied by the drawer.
    */
-  static boolean[][] pdf417(String data, int securityLevel, int columns, int rows) {
+  static boolean[][] pdf417(String data, int securityLevel, int columns, int rows,
+      boolean truncated) {
     try {
-      PDF417 encoder = new PDF417();
+      // Truncation drops the right row indicators and shortens the stop pattern (p. 79-80)
+      PDF417 encoder = new PDF417(truncated);
       if (columns > 0 || rows > 0) {
         int minCols = columns > 0 ? columns : 1, maxCols = columns > 0 ? columns : 30;
         int minRows = rows > 0 ? rows : 3, maxRows = rows > 0 ? rows : 90;

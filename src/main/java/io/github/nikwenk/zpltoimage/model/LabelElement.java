@@ -10,10 +10,16 @@ package io.github.nikwenk.zpltoimage.model;
  */
 public sealed interface LabelElement permits
     TextField,
-    GraphicBox, GraphicCircle, GraphicDiagonalLine, GraphicField,
+    GraphicBox, GraphicCircle, GraphicDiagonalLine, GraphicEllipse, GraphicField,
     Barcode128, Barcode2of5, Barcode39, BarcodeAztec, BarcodeDatamatrix,
     BarcodeEan13, BarcodeMaxicode, BarcodePdf417, BarcodeQr {
 
   /** Whether ^FR / ^LR asked for this element to invert the pixels it covers. */
   boolean reversePrint();
+
+  /**
+   * The field origin this element was placed at. It is a lower bound on the area the
+   * element covers, not its extent — how far it reaches is only known once it is drawn.
+   */
+  LabelPosition position();
 }

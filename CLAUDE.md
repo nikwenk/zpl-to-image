@@ -86,13 +86,21 @@ When the Java behaviour is unclear or a bug is suspected, check the equivalent l
 
 **Deviating from zebrash is wanted when it fixes a real defect** — it is a working implementation
 to compare against, not an authority to be reproduced bug-for-bug. Where it disagrees with the
-manual or with real printer output, they win. Leave a comment at the deviation naming the upstream
-behaviour, and expect the goldens in `src/test/resources/testdata/` to shift, since zebrash
-rasterised them.
+manual or with real printer output, they win. Leave a comment at the deviation explaining the
+reasoning, and expect the goldens in `src/test/resources/testdata/` to shift.
+
+Never name zebrash, "upstream" or the Go original in code, comments, javadoc or test
+descriptions — the README already credits it. Argue a deviation on its own terms and cite the
+guide page instead.
 
 ## Dependencies
 
-- `com.google.zxing:core` + `com.google.zxing:javase` — barcode generation (Code128, QR, EAN13, DataMatrix, PDF417, Aztec, Code39, 2of5)
+- `com.google.zxing:core` — QR, DataMatrix, PDF417, EAN13. Code128, Code39 and 2of5 are
+  encoded in-house because ZPL deviates from the generic standards (subset invocation codes,
+  ^BY wide/narrow ratio). Ships 1D writers not yet wired up: UPC-A, UPC-E, EAN-8, Code93, Codabar.
+- `uk.org.okapibarcode:okapibarcode` — Maxicode and Aztec, which ZXing cannot write. Covers
+  most of the remaining ZPL symbologies too, but yields images rather than module patterns,
+  so a 1D symbology would need a bridge into `BarcodeRenderer.drawBars`.
 - `org.junit.jupiter:junit-jupiter` — tests
 
 ## Tests

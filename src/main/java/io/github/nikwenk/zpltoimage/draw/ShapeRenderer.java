@@ -11,7 +11,9 @@ import java.awt.image.BufferedImage;
 import io.github.nikwenk.zpltoimage.model.GraphicBox;
 import io.github.nikwenk.zpltoimage.model.GraphicCircle;
 import io.github.nikwenk.zpltoimage.model.GraphicDiagonalLine;
+import io.github.nikwenk.zpltoimage.model.GraphicEllipse;
 import io.github.nikwenk.zpltoimage.model.GraphicField;
+import io.github.nikwenk.zpltoimage.model.LabelPosition;
 import io.github.nikwenk.zpltoimage.model.LineColor;
 
 /** Draws the geometric primitives and inline bitmaps: ^GB ^GC ^GD ^GF. */
@@ -64,15 +66,32 @@ final class ShapeRenderer {
   }
 
   static void drawCircle(Graphics2D g, GraphicCircle circle) {
-    float border = circle.borderThickness();
+    drawOval(g, circle.position(), circle.diameter(), circle.diameter(),
+        circle.borderThickness(), circle.lineColor());
+  }
+
+  static void drawEllipse(Graphics2D g, GraphicEllipse ellipse) {
+    drawOval(g, ellipse.position(), ellipse.width(), ellipse.height(),
+        ellipse.borderThickness(), ellipse.lineColor());
+  }
+
+  /** The border grows inward, so the outline sits half a thickness inside the given box. */
+  private static void drawOval(Graphics2D g, LabelPosition position, int width, int height,
+      int borderThickness, LineColor color) {
+    float border = borderThickness;
+    g.setColor(lineColor(color));
+
+    // Once the border reaches halfway in from both sides there is no hole left. Stroking
+    // would degenerate to a zero-sized ellipse and draw nothing at all.
+    if (2 * border >= Math.min(width, height)) {
+      g.fill(new Ellipse2D.Float(position.x(), position.y(), width, height));
+      return;
+    }
+
     float offset = border / 2f;
-    g.setColor(lineColor(circle.lineColor()));
     g.setStroke(new BasicStroke(border, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER));
     g.draw(new Ellipse2D.Float(
-        circle.position().x() + offset,
-        circle.position().y() + offset,
-        circle.diameter() - border,
-        circle.diameter() - border));
+        position.x() + offset, position.y() + offset, width - border, height - border));
   }
 
   static void drawDiagonalLine(Graphics2D g, GraphicDiagonalLine d) {

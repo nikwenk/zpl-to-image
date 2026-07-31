@@ -9,7 +9,6 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -97,6 +96,9 @@ class ZplTestdataTest {
         new TestCase("UPS label inverted", "ups.zpl", "ups_inverted.png",
             RenderOptions.builder().enableInvertedLabels(true).grayscaleOutput(false).build(),
             TEXT_HEAVY_MAX_DIFF_RATIO),
+        // The golden still carries the DataMatrix without ^BX escape processing (its _1
+        // sequences encoded literally), so this label runs ~1% closer to the limit; the
+        // correct GS1 content is pinned by BarcodeContentTest.
         new TestCase("UPS Surepost label", "ups_surepost.zpl", "ups_surepost.png", def,
             TEXT_HEAVY_MAX_DIFF_RATIO),
         new TestCase("USPS label", "usps.zpl", "usps.png", def, TEXT_HEAVY_MAX_DIFF_RATIO),
@@ -179,8 +181,8 @@ class ZplTestdataTest {
    */
   @BeforeAll
   static void warmUp() throws Exception {
-    byte[] simple = loadResource("testdata/gb_normal.zpl");
-    byte[] text = loadResource("testdata/text_multiline.zpl");
+    byte[] simple = TestResources.load("testdata/gb_normal.zpl");
+    byte[] text = TestResources.load("testdata/text_multiline.zpl");
     for (int i = 0; i < 5; i++) {
       ZplToImage.render(simple, RenderOptions.defaults());
       ZplToImage.render(text, RenderOptions.defaults());
@@ -190,7 +192,7 @@ class ZplTestdataTest {
   @ParameterizedTest(name = "{0}")
   @MethodSource("testCases")
   void matchesGoldenImage(TestCase tc) throws Exception {
-    byte[] zpl = loadResource("testdata/" + tc.zpl());
+    byte[] zpl = TestResources.load("testdata/" + tc.zpl());
 
     long startedAt = System.nanoTime();
     byte[] png = ZplToImage.render(zpl, tc.options()).png();
@@ -203,7 +205,7 @@ class ZplTestdataTest {
         (long) actual.getWidth() * actual.getHeight()));
 
     BufferedImage expected = ImageIO.read(
-        new ByteArrayInputStream(loadResource("testdata/" + tc.golden())));
+        new ByteArrayInputStream(TestResources.load("testdata/" + tc.golden())));
     assertNotNull(expected, "Golden image must be readable: " + tc.golden());
 
     writeOutput("actual", tc.golden(), png);
@@ -297,14 +299,6 @@ class ZplTestdataTest {
     var out = new java.io.ByteArrayOutputStream();
     ImageIO.write(img, "PNG", out);
     return out.toByteArray();
-  }
-
-  public static byte[] loadResource(String path) throws IOException {
-    try (InputStream is = ZplTestdataTest.class.getClassLoader().getResourceAsStream(path)) {
-      if (is == null)
-        throw new IOException("Test resource not found: " + path);
-      return is.readAllBytes();
-    }
   }
 
   private static void writeOutput(String dir, String name, byte[] png) throws IOException {
