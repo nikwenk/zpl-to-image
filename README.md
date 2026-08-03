@@ -51,8 +51,9 @@ in `0..labelCount-1`), `enableInvertedLabels` (`^POI`), `grayscaleOutput` (on by
 default; `false` yields pure black and white like a real printer).
 
 `autoSize` ignores the configured dimensions and measures the output from what the
-label actually draws — from the rendered pixels, not from `^PW`/`^LL`. Content plus
-`autoSizeMarginMm` (default 2 mm on every side) is rounded up to whole centimetres.
+label actually draws — from the rendered pixels, not from `^PW`/`^LL`. Only the right and
+bottom edges are trimmed, so fields keep their `^FO` coordinates; the far edge of the
+content is rounded up to whole centimetres.
 
 ```java
 RenderResult r = ZplToImage.render(zpl, RenderOptions.builder().autoSize(true).build());

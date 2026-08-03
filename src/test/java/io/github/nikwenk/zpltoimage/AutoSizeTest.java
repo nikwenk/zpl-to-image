@@ -7,6 +7,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,20 +52,37 @@ class AutoSizeTest {
     assertEquals(img.getHeight(), result.heightDots());
   }
 
+  /**
+   * Rounding up to whole centimetres leaves whitespace by itself in almost every case. A label
+   * whose content ends exactly on a centimetre boundary is the one where it does not, and it
+   * must still not come out flush against the edge.
+   */
   @Test
-  void contentKeepsAtLeastTheRequestedMarginOnEverySide() throws Exception {
-    double marginMm = 5;
-    RenderResult result = render(SAMPLE, auto().autoSizeMarginMm(marginMm).build());
+  void contentNeverEndsUpFlushAgainstTheEdge() throws Exception {
+    // A filled 800 x 800 box at the origin: its ink ends exactly on the 10 cm mark.
+    RenderResult result = render("^XA^FO0,0^GB800,800,800^FS^XZ", auto().build());
     BufferedImage img = decode(result);
-
-    int margin = (int) Math.ceil(marginMm * DPMM);
     int[] ink = Ink.bounds(img);
-    assertNotNull(ink, "Sample must draw something");
 
-    assertTrue(ink[0] >= margin, "Left margin " + ink[0] + " < " + margin);
-    assertTrue(ink[1] >= margin, "Top margin " + ink[1] + " < " + margin);
-    assertTrue(img.getWidth() - 1 - ink[2] >= margin, "Right margin too small");
-    assertTrue(img.getHeight() - 1 - ink[3] >= margin, "Bottom margin too small");
+    assertNotNull(ink, "Box must draw something");
+    assertEquals(11 * CM, result.widthDots());
+    assertTrue(img.getWidth() - 1 > ink[2], "Content is flush against the right edge");
+    assertTrue(img.getHeight() - 1 > ink[3], "Content is flush against the bottom edge");
+  }
+
+  /**
+   * ^FO names an absolute position, so autoSize may only trim the far edges. Whitespace above
+   * and left of the content is label the printer feeds — dropping it would report a size the
+   * format does not fit on and move every field away from where it is placed.
+   */
+  @Test
+  void contentKeepsTheCoordinatesOfAFixedSizeRender() throws Exception {
+    int[] fixed = Ink.bounds(decode(render(SAMPLE, RenderOptions.builder()
+        .widthMm(200).heightMm(200).dpmm(DPMM).grayscaleOutput(false).build())));
+    int[] measured = Ink.bounds(decode(render(SAMPLE, auto().build())));
+
+    assertNotNull(fixed, "Sample must draw something");
+    assertArrayEquals(fixed, measured, "autoSize must not move the content");
   }
 
   /** ^PW and ^LL state intent; autoSize must measure what is drawn instead. */
@@ -115,6 +133,16 @@ class AutoSizeTest {
 
     assertNotNull(ink);
     assertEquals(6000, ink[3] - ink[1] + 1, "Tall box must come out whole");
+  }
+
+  /** The reported size must be one the label fits on, not one that measures the content alone. */
+  @Test
+  void sizeCoversTheEmptySpaceInFrontOfTheContent() throws Exception {
+    // A 300 x 80 box at 75,968 — 12 cm below the top edge.
+    RenderResult result = render("^XA^FO75,968^GB300,80,3^FS^XZ", auto().build());
+
+    assertEquals(5 * CM, result.widthDots());
+    assertEquals(14 * CM, result.heightDots());
   }
 
   @Test
