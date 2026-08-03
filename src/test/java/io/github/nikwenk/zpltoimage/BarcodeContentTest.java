@@ -98,23 +98,27 @@ class BarcodeContentTest {
   private static Result decodeDataMatrix(BufferedImage img) throws Exception {
     // The reader loses small symbols on a mostly white canvas, so crop to the ink plus a
     // quiet zone before handing it over.
-    int[] ink = Ink.bounds(img);
-    int margin = 40;
-    int x = Math.max(ink[0] - margin, 0);
-    int y = Math.max(ink[1] - margin, 0);
-    BufferedImage crop = img.getSubimage(x, y,
-        Math.min(ink[2] + margin, img.getWidth() - 1) - x + 1,
-        Math.min(ink[3] + margin, img.getHeight() - 1) - y + 1);
-
     Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
     hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
     return new DataMatrixReader().decode(
-        new BinaryBitmap(new HybridBinarizer(new GrayscaleSource(crop))), hints);
+        new BinaryBitmap(new HybridBinarizer(new GrayscaleSource(crop(img, 40)))), hints);
+  }
+
+  /** The printed pixels of {@code img} with {@code margin} dots of quiet zone around them. */
+  private static BufferedImage crop(BufferedImage img, int margin) {
+    int[] ink = Ink.bounds(img);
+    int x = Math.max(ink[0] - margin, 0);
+    int y = Math.max(ink[1] - margin, 0);
+    return img.getSubimage(x, y,
+        Math.min(ink[2] + margin, img.getWidth() - 1) - x + 1,
+        Math.min(ink[3] + margin, img.getHeight() - 1) - y + 1);
   }
 
   private static String decode(BufferedImage label, int y0, int y1) throws Exception {
-    BufferedImage band = label.getSubimage(0, y0, label.getWidth(),
-        Math.min(y1, label.getHeight()) - y0);
+    // The Aztec detector searches outward from the middle of what it is given, so blank space
+    // beside the symbol would move its starting point off the symbol and it would not be found.
+    BufferedImage band = crop(label.getSubimage(0, y0, label.getWidth(),
+        Math.min(y1, label.getHeight()) - y0), 40);
 
     Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
     hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);

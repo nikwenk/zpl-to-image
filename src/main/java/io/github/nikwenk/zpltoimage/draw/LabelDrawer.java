@@ -53,6 +53,13 @@ public final class LabelDrawer {
   /** Grey level below which a pixel counts as content when measuring in autoSize mode. */
   private static final int INK_THRESHOLD = 250;
 
+  /**
+   * Whitespace kept past the content in autoSize mode. Not configurable: the rounding to whole
+   * centimetres already leaves an arbitrary 0 to 10 mm there, so all this decides is that
+   * content never ends up flush against the edge.
+   */
+  private static final double AUTO_SIZE_MARGIN_MM = 2;
+
   /** How far past the last field origin the first autoSize canvas reaches, in dots. */
   private static final int AUTO_SIZE_INITIAL_SLACK = 512;
 
@@ -82,10 +89,12 @@ public final class LabelDrawer {
     BufferedImage canvas = paint(label, options, imageWidth, imageHeight);
 
     if (imageWidth != labelWidth) {
+      // ^PW only says how many dots the printer may use (guide p. 329); it does not move the
+      // label home position that ^FO measures from, so the configured width cannot shift content.
       BufferedImage full = newCanvas(labelWidth, imageHeight, true);
       Graphics2D g = full.createGraphics();
       try {
-        g.drawImage(canvas, (labelWidth - imageWidth) / 2, 0, null);
+        g.drawImage(canvas, 0, 0, null);
       } finally {
         g.dispose();
       }
@@ -99,9 +108,13 @@ public final class LabelDrawer {
   }
 
   /**
-   * Sizes the output from what the label actually draws. Rendering onto an oversized canvas
-   * and cropping is pixel-identical to rendering at the final size, so no measuring pass is
-   * needed.
+   * Sizes the output from how far the label draws past its origin. Rendering onto an oversized
+   * canvas and trimming it is pixel-identical to rendering at the final size, so no measuring
+   * pass is needed.
+   *
+   * <p>Only the right and bottom edges are trimmed. ^FO coordinates are absolute, so the empty
+   * space above and left of the content is label the printer has to feed: cropping it away
+   * would report a size the format does not fit on and move every field off its coordinates.
    *
    * <p>Field origins only bound where an element starts, not how far it reaches, so the
    * canvas grows until a larger one yields the same ink bounds. Since a bigger canvas can
@@ -154,25 +167,23 @@ public final class LabelDrawer {
       return new Rendered(encode(blank, options.grayscaleOutput()), centimetre, centimetre);
     }
 
-    int margin = (int) Math.ceil(options.autoSizeMarginMm() * options.dpmm());
-    int inkWidth = ink[2] - ink[0] + 1;
-    int inkHeight = ink[3] - ink[1] + 1;
+    int margin = (int) Math.ceil(AUTO_SIZE_MARGIN_MM * options.dpmm());
 
-    // Content plus margin rounded up to whole centimetres, so the margin can only grow.
-    int finalWidth = roundUpTo(inkWidth + 2 * margin, centimetre);
-    int finalHeight = roundUpTo(inkHeight + 2 * margin, centimetre);
+    // The rounding surplus falls to the right and bottom, so it never moves content.
+    int finalWidth = roundUpTo(ink[2] + 1 + margin, centimetre);
+    int finalHeight = roundUpTo(ink[3] + 1 + margin, centimetre);
 
     BufferedImage out = newCanvas(finalWidth, finalHeight, true);
     Graphics2D g = out.createGraphics();
     try {
-      g.drawImage(canvas.getSubimage(ink[0], ink[1], inkWidth, inkHeight),
-          (finalWidth - inkWidth) / 2, (finalHeight - inkHeight) / 2, null);
+      // A larger canvas is clipped by the destination, a smaller one leaves the white fill.
+      g.drawImage(canvas, 0, 0, null);
     } finally {
       g.dispose();
     }
 
-    // ^PO is a rigid 180° turn, so inverting the finished crop matches inverting the label
-    // and cropping afterwards — and it keeps the ink bounds above independent of canvas size.
+    // ^PO turns the whole label rigidly and autoSize has no media size to turn it about, so
+    // the trimmed canvas is turned as a unit: the content ends up flush at the bottom right.
     if (options.enableInvertedLabels() && label.inverted()) {
       out = invert(out);
     }
